@@ -353,6 +353,29 @@ Para cada uso relevante, informe: qual ferramenta foi usada, como ela foi usada,
 | Decisão | aceito |
 | Pendências ou limitações | Restauração em ambiente limpo ainda não testada; contrastes, modelos e diagnósticos serão feitos em seguida. |
 
+## Registro do agente — 2026-12-06: estatística, modelos e figuras
+
+| Campo | Registro |
+|---|---|
+| Ferramenta | Codex, assistente de programação, com autonomia para implementar o item 3. |
+| Como foi usada | Leitura do plano e caderno, implementação de contrastes, modelos, diagnósticos, sensibilidades e figuras; renderização, inspeção visual e posterior explicação dos métodos e gráficos no labbook e, a pedido do usuário, integração de interpretações, comparação direta com proporcionalidade e análises de sensibilidade no caderno; revisão geral, simplificação moderada da linguagem, correção da exibição das tabelas e auditoria em cópia separada. |
+| Dados fornecidos | Repositório, planos, campanhas validadas, DOE e inventários existentes. |
+| O que ajudou a produzir | `analysis/etapa3.qmd`, `scripts/render_etapa3.py`, `results/etapa3.html`, labbook, dificuldades e esta declaração. Sem alterações nos dados brutos ou controles. |
+| Como a saída foi avaliada | Verificações de cobertura, sementes, cardinalidade e posto; comparação com Etapa 2, execução dos modelos e inspeção das figuras renderizadas. A explicação adicional no labbook foi conferida contra o código do caderno; a discussão foi confrontada com as tabelas geradas e o código da mutação, com verificações das afirmações numéricas no caderno. |
+| Verificação automática | `make test check-design check-archive-inputs check-data`, `make analyse-etapa3` com caches XDG em `/tmp`, `python3 -m py_compile scripts/render_etapa3.py`, conferência do HTML, reconstrução em cópia sem `.git` e sem derivados usando pacotes instalados, e `git diff --check`. |
+| Verificação humana | Pendente: o grupo deve conferir métodos, pressupostos, valores, diagnósticos, figuras e interpretação; aceitar ou corrigir este registro. |
+
+## Revisão humana do registro de 2026-12-06 — estatística, modelos e figuras
+
+| Campo | Registro |
+|---|---|
+| Pessoas que revisaram | Leonardo e Felipe |
+| O que foi revisado | Os 12 contrastes, pareamento por semente, ICs, ajuste de Holm, modelos, diagnósticos, sensibilidades, figuras e limitações. |
+| Como foi conferido | Leitura do código e do HTML, comparação das tabelas e gráficos |
+| Comandos e resultado | `make analyse-etapa3`, `git diff --check` — passaram |
+| Decisão | aceito |
+| Pendências ou limitações | Dependência temporal não resolvida, inferência condicionada à plataforma, restauração em ambiente limpo ainda pendente para a auditoria final |
+
 ## Modelo para o próximo par de registros
 
 Para cada novo uso, acrescente primeiro o registro do agente e, imediatamente abaixo, a revisão humana correspondente. Copie e preencha o bloco de revisão abaixo.

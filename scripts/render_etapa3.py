@@ -37,6 +37,9 @@ def main() -> int:
     if not output.is_file() or output.stat().st_size == 0:
         print("Quarto não produziu o HTML esperado.", file=sys.stderr)
         return 1
+    # Remover espaços ao fim das linhas geradas mantém o HTML auditável no Git.
+    html = output.read_text(encoding="utf-8")
+    output.write_text("\n".join(line.rstrip() for line in html.split("\n")), encoding="utf-8")
     (ROOT / "results").mkdir(exist_ok=True)
     shutil.move(str(output), str(ROOT / "results" / output.name))
     shutil.rmtree(staging)

@@ -31,3 +31,4 @@ Os dois primeiros registros abaixo foram reconstruídos a partir dos commits exi
 - [2026-11-08 — exclusão do template de slides](labbook/2026-11-08-exclusao-template-slides.md)
 - [2026-12-06 — auditoria inicial da Etapa 3](labbook/2026-12-06-auditoria-etapa-3.md)
 - [2026-12-06 — ambiente R e análise literal da Etapa 3](labbook/2026-12-06-analise-r-etapa-3.md)
+- [2026-12-06 — estatística, modelos e figuras da Etapa 3](labbook/2026-12-06-estatistica-etapa-3.md)

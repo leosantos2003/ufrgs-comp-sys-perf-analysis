@@ -8,16 +8,19 @@ format:
     embed-resources: true
 execute:
   echo: true
-  warning: false
 ---
 
 ## Pergunta e unidade de observação
 
-Como `N` e `L` afetam o custo computacional do AG? O estudo trata de desempenho na plataforma observada. Uma execução planejada é uma observação: o lote `B` repete a mesma semente e não cria réplicas independentes. Os dados abaixo são produzidos por `make validate-data`, que verifica os brutos e recusa linhas inválidas; não há exclusão silenciosa. A tentativa perf recusada antes da coleta permanece preservada nos dados brutos, fora das campanhas selecionadas.
+Como o tamanho da população (`N`) e o comprimento de cada cromossomo (`L`) afetam o tempo de um algoritmo genético (AG) sequencial para OneMax? O estudo trata do desempenho na máquina observada, não da qualidade das soluções.
+
+Cada execução planejada é uma observação. Em cada uma, o AG faz `G` gerações; o lote `B` repete o algoritmo com a mesma semente para aumentar o tempo medido. Essas repetições do lote não são réplicas independentes. A análise usa três modos: `baseline` mede o tempo total, `phases` também mede as fases internas e `perf` coleta contadores do processador em campanhas separadas.
+
+`make validate-data` verifica as medições brutas e interrompe a análise se uma linha selecionada for inválida. A tentativa `perf` recusada antes da coleta continua preservada nos dados brutos, fora das campanhas selecionadas; nenhuma observação válida dessas campanhas foi excluída.
 
 ## Importação e integridade
 
-Os identificadores, inclusive semente e checksum de 64 bits, são lidos como texto. A chave de uma execução inclui a campanha, pois `run_id` é reutilizado entre DOEs históricos. A associação ao inventário é muitos-para-um por campanha e modo.
+A semente e o checksum de 64 bits são lidos como texto para não perder precisão. Para identificar uma execução, usamos a campanha e o `run_id`, pois o mesmo identificador aparece em versões diferentes do desenho experimental. Cada execução é associada a um único inventário de ambiente da sua campanha e modo.
 
 ```{r}
 library(readr)
@@ -61,9 +64,9 @@ coverage |> pivot_wider(names_from = group, values_from = n)
 
 O validador registra os motivos de falha e interrompe a análise se uma observação selecionada for inválida. Os dados atuais têm 90 observações baseline, 45 de fases e 45 de cada grupo de contadores; nenhuma foi excluída. A separação por modo preserva as unidades e evita tratar contadores de campanhas distintas como simultâneos.
 
-## Respostas por execução
+## Pergunta 1: como N e L alteram o tempo e a vazão?
 
-`T_g` é o tempo por geração em nanossegundos; `Q` é a vazão em milhões de genes/s, calculada com tempo em segundos. As razões de perf usam somente eventos medidos juntos, no mesmo grupo e sem multiplexação. Uma média das razões descreve a execução média, não a razão entre somas.
+`T_g` é o tempo por geração, em nanossegundos. `Q` é a vazão: quantos milhões de genes são processados por segundo. Ambas as medidas levam em conta o lote `B`. As razões de `perf` usam eventos medidos juntos e sem multiplexação, isto é, sem o revezamento de contadores durante a coleta. A média das razões descreve a razão média por execução; ela pode diferir da razão entre as somas.
 
 ```{r}
 baseline <- med |> filter(measurement_mode == "baseline") |>
@@ -82,10 +85,13 @@ base_summary <- baseline |> group_by(N, L) |> summarise(n = n(),
   throughput_median_mgenes_s = median(Q_mgenes_s), throughput_mean_mgenes_s = mean(Q_mgenes_s),
   throughput_stddev_mgenes_s = sd(Q_mgenes_s), throughput_cv_percent = 100 * sd(Q_mgenes_s) / mean(Q_mgenes_s),
   q25_ns = quantile(Tg_ns, .25), q75_ns = quantile(Tg_ns, .75), .groups = "drop")
-base_summary
+base_summary |> select(N, L, n, time_per_generation_mean_ns, time_per_generation_median_ns,
+  time_per_generation_stddev_ns, time_per_generation_cv_percent, q25_ns, q75_ns) |> as.data.frame()
+base_summary |> select(N, L, n, throughput_mean_mgenes_s, throughput_median_mgenes_s,
+  throughput_stddev_mgenes_s, throughput_cv_percent) |> as.data.frame()
 ```
 
-A mediana resume a execução típica sem supor simetria; o desvio-padrão e os quartis descrevem dispersão entre réplicas, não incerteza da média. As observações são mostradas para permitir examinar dispersão e assimetria. Os dados refletem uma única máquina e não provam independência temporal.
+As medianas variam de cerca de 0,056 ms por geração em N=128, L=64 a 13,19 ms em N=2048, L=1024. Isso mostra a escala dos dados, mas não responde sozinho se o custo por gene muda. A mediana resume a execução típica sem supor simetria; o desvio-padrão e os quartis descrevem dispersão entre réplicas, não incerteza da média. As observações são mostradas para permitir examinar dispersão e assimetria. Os dados refletem uma única máquina e não provam independência temporal.
 
 ```{r}
 ggplot(baseline, aes(x = factor(N), y = Tg_ns / 1e6)) +
@@ -95,9 +101,9 @@ ggplot(baseline, aes(x = factor(N), y = Tg_ns / 1e6)) +
        x = "População N", y = "Tempo por geração (ms, escala log)") + theme_minimal()
 ```
 
-## Fases e contadores
+## Pergunta 2: onde o tempo é gasto e o que dizem os contadores?
 
-Os pares de fases são associados por `N`, `L`, `G`, `B`, réplica e semente, com verificação de cardinalidade. As campanhas ocorreram em momentos diferentes; o overhead é diagnóstico e pode refletir variação ambiental. A participação de cada fase é calculada por execução antes da agregação.
+Para comparar as campanhas, associamos cada execução `phases` à execução `baseline` com os mesmos `N`, `L`, `G`, `B`, número de réplica e semente. Verificamos se cada par é único. A diferença entre seus tempos é um indicador do possível custo dos relógios adicionais, ou *overhead*. Como as campanhas ocorreram em momentos diferentes, essa diferença também pode refletir mudanças no ambiente. A porcentagem de cada fase é calculada em cada execução antes de tirar a média.
 
 ```{r}
 keys <- c("N", "L", "G", "batch", "replication", "seed")
@@ -118,15 +124,28 @@ overhead_summary <- paired |> group_by(N, L) |>
 perf_summary <- bind_rows(ipc, cache) |> group_by(N, L, metric) |>
   summarise(n = n(), median = median(value), mean = mean(value), stddev = sd(value),
             cv_percent = 100 * sd(value) / mean(value), .groups = "drop")
-overhead_summary
-perf_summary
+as.data.frame(overhead_summary)
+as.data.frame(perf_summary)
 ```
 
-O grupo `ipc_user` mede instruções e ciclos juntos; `cache_user` mede faltas e referências juntas. Os eventos genéricos de cache não identificam uma falta L1. Com cinco observações por tratamento, estas tabelas são descritivas; contadores, fases e baseline não estabelecem causalidade entre si.
+O grupo `ipc_user` mede instruções e ciclos juntos, permitindo calcular IPC: instruções por ciclo. O grupo `cache_user` mede referências e faltas de cache na mesma execução. Esses eventos genéricos não identificam uma falta especificamente em L1. Com cinco observações por tratamento, estas tabelas são descritivas; contadores, fases e baseline não estabelecem causalidade entre si.
+
+**Interpretação do perfil:** a tabela abaixo resume médias de percentuais calculados por execução, não uma fração do tempo `baseline`. Em todos os valores de `N`, a participação média da mutação passa de aproximadamente 85,5% em `L=64` a 93,4% em `L=256` e 95,0–95,6% em `L=1024`. A seleção cai de cerca de 5,2% para 0,35% do total instrumentado. Uma participação menor não demonstra redução do tempo absoluto da seleção. A repetição do padrão nos três valores de `N` sugere que o comprimento está associado à composição do tempo na grade estudada; cinco réplicas e a instrumentação limitam essa inferência.
+
+```{r}
+phase_summary |> filter(phase %in% c("phase_mutation_ns", "phase_selection_ns")) |>
+  select(N, L, phase, phase_mean) |> pivot_wider(names_from = phase, values_from = phase_mean) |>
+  as.data.frame()
+```
+
+Em [`src/ga.cpp`](../src/ga.cpp), a mutação percorre os `N` descendentes e seus `L` genes em cada geração. Para a probabilidade configurada de 1%, verifica o gene e sorteia uma decisão para cada um, mesmo quando não o inverte. A seleção executa torneios por indivíduo, sem percorrer todos os genes. **Hipótese:** essa diferença de trabalho ajuda a explicar o aumento da participação relativa da mutação com `L`. O relógio de fase não separa custos de validação, sorteio, acesso e inversão, portanto não identifica qual deles domina nem estabelece causalidade. Os contadores `perf` vêm de campanhas distintas e não resolvem essa separação.
+
+As medianas pareadas de `phases` em relação a `baseline` variam de aproximadamente −1,68% a +2,51% por tratamento. A diferença negativa não é evidência de que instrumentar acelera o AG: campanhas separadas e cinco pares não isolam o custo dos relógios da variação do ambiente. O tempo principal continua sendo o do `baseline`. Uma implementação alternativa exigiria experimento próprio e testes de equivalência; o perfil atual não mede ganho.
+
 
 ## Conferência contra a Etapa 2
 
-O alvo reconstrói primeiro as tabelas da Etapa 2. Comparamos contagens, médias, medianas, desvio-padrão e CV de tempo, vazão, IPC e cache; também médias e medianas por fase e overhead pareado em todos os tratamentos. A tolerância é relativa de 1e-10 (com piso absoluto 1e-10), para diferenças de ponto flutuante. Intervalos bootstrap não são comparados: os geradores e sementes de R e Python não produzem as mesmas reamostragens. Uma divergência das métricas verificadas interrompe a renderização.
+O alvo reconstrói primeiro as tabelas da Etapa 2. Comparamos contagens, médias, medianas, desvio-padrão e coeficiente de variação (CV, a dispersão relativa à média) de tempo, vazão, IPC e cache; também comparamos médias e medianas por fase e a diferença pareada entre modos em todos os tratamentos. A tolerância é relativa de 1e-10 (com piso absoluto 1e-10), para diferenças de ponto flutuante. Intervalos bootstrap não são comparados: os geradores e sementes de R e Python não produzem as mesmas reamostragens. Uma divergência das métricas verificadas interrompe a renderização.
 
 ```{r}
 read_ref <- function(file) {
@@ -164,6 +183,297 @@ bind_rows(
   .id = "conjunto")
 ```
 
+## Pergunta 3: quais mudanças entre níveis são estimadas?
+
+Um **contraste** compara dois níveis vizinhos de um fator mantendo o outro fixo. São 12 comparações planejadas para esta análise retrospectiva: seis de `N` e seis de `L`. Em cada comparação, dividimos o tempo do nível maior pelo do menor. A tabela mostra a razão entre médias geométricas de tempo: uma razão 4, por exemplo, indica tempo quatro vezes maior na escala usada. Ela é calculada a partir das diferenças de log-tempo entre as dez sementes correspondentes.
+
+Para cada razão, calculamos um intervalo de confiança (IC) t individual de 95%. Esses ICs não garantem cobertura conjunta de todas as comparações. Também aplicamos o ajuste de Holm aos 12 p-valores para considerar os testes em conjunto. Usar a mesma semente nos pares não garante que as medições sejam independentes ou estejam livres de mudanças ao longo do tempo. Para avaliar a sensibilidade dessa escolha, também apresentamos a comparação de Welch, que não usa os pares.
+
+```{r}
+stopifnot(!anyDuplicated(baseline[c("N", "L", "replication")]),
+          !anyDuplicated(baseline[c("N", "L", "seed")]))
+seed_check <- baseline |> group_by(replication) |>
+  summarise(n_seeds = n_distinct(seed), n_cells = n(), .groups = "drop")
+stopifnot(all(seed_check$n_seeds == 1), all(seed_check$n_cells == 9),
+          n_distinct(baseline$seed) == 10)
+levels_n <- sort(unique(baseline$N)); levels_l <- sort(unique(baseline$L))
+contrast_specs <- bind_rows(
+  crossing(factor = "N", fixed = levels_l, tibble(low = head(levels_n, -1), high = tail(levels_n, -1))),
+  crossing(factor = "L", fixed = levels_n, tibble(low = head(levels_l, -1), high = tail(levels_l, -1))))
+contrast_one <- function(factor, fixed, low, high) {
+  a <- if (factor == "N") filter(baseline, N == low, L == fixed) else filter(baseline, L == low, N == fixed)
+  b <- if (factor == "N") filter(baseline, N == high, L == fixed) else filter(baseline, L == high, N == fixed)
+  a <- select(a, replication, seed, a = Tg_ns, order_a = order)
+  b <- select(b, replication, seed, b = Tg_ns, order_b = order)
+  stopifnot(nrow(a) == 10, nrow(b) == 10, !anyDuplicated(a[c("replication", "seed")]),
+            !anyDuplicated(b[c("replication", "seed")]),
+            nrow(anti_join(a, b, by = c("replication", "seed"))) == 0,
+            nrow(anti_join(b, a, by = c("replication", "seed"))) == 0)
+  pairs <- inner_join(a, b, by = c("replication", "seed"), relationship = "one-to-one")
+  d <- log(pairs$b) - log(pairs$a)
+  paired_test <- t.test(d, mu = 0)
+  welch <- t.test(log(pairs$b), log(pairs$a), paired = FALSE)
+  tibble(n = nrow(pairs), ratio = exp(mean(d)), ci_low = exp(paired_test$conf.int[1]),
+         ci_high = exp(paired_test$conf.int[2]), p = paired_test$p.value,
+         cor_log = cor(log(pairs$a), log(pairs$b)), sd_difference = sd(d),
+         se_paired = sd(d) / sqrt(nrow(pairs)),
+         se_unpaired = sqrt(var(log(pairs$a)) / nrow(pairs) + var(log(pairs$b)) / nrow(pairs)),
+         welch_ratio = exp(unname(welch$estimate[1] - welch$estimate[2])),
+         welch_low = exp(welch$conf.int[1]), welch_high = exp(welch$conf.int[2]),
+         welch_p = welch$p.value, median_order_gap = median(abs(pairs$order_b - pairs$order_a)))
+}
+contrasts <- bind_cols(contrast_specs, bind_rows(lapply(seq_len(nrow(contrast_specs)), function(i) {
+  s <- contrast_specs[i, ]; contrast_one(s$factor, s$fixed, s$low, s$high)
+}))) |> mutate(p_holm = p.adjust(p, method = "holm"),
+              label = paste0(factor, ": ", low, " → ", high, "; ",
+                             if_else(factor == "N", "L", "N"), " = ", fixed))
+stopifnot(nrow(contrasts) == 12, all(contrasts$n == 10), all(is.finite(contrasts$ratio)))
+contrasts |> select(factor, fixed, low, high, n, ratio, ci_low, ci_high, p, p_holm) |> as.data.frame()
+contrasts |> select(factor, fixed, low, high, cor_log, se_paired, se_unpaired, welch_ratio, welch_low, welch_high, welch_p, median_order_gap) |> as.data.frame()
+```
+
+### Comparação direta com crescimento proporcional
+
+Ao quadruplicar um fator, a referência de proporcionalidade é razão **4**, não razão 1. A tabela divide as razões e seus ICs individuais por 4: valor 1 indica a referência proporcional. Esses intervalos são uma análise retrospectiva exploratória, não simultânea. Conter 4 no IC original não demonstra equivalência; seria necessário definir uma margem prática e um procedimento apropriado. Os testes de Holm acima são contra razão 1 e não respondem à pergunta de proporcionalidade.
+
+```{r}
+proportionality <- contrasts |> mutate(relative_to_four = ratio / 4,
+  low_over_four = ci_low / 4, high_over_four = ci_high / 4,
+  relation_to_four = case_when(ci_high < 4 ~ "IC abaixo de 4", ci_low > 4 ~ "IC acima de 4", TRUE ~ "IC contém 4")) |>
+  select(factor, fixed, low, high, n, ratio, ci_low, ci_high, relative_to_four, low_over_four, high_over_four, relation_to_four)
+stopifnot(sum(proportionality$factor == "N" & proportionality$relation_to_four == "IC contém 4") == 5,
+          sum(proportionality$factor == "L" & proportionality$low == 64 & proportionality$relation_to_four == "IC abaixo de 4") == 3,
+          sum(proportionality$factor == "L" & proportionality$low == 256 & proportionality$relation_to_four == "IC contém 4") == 2)
+as.data.frame(proportionality)
+```
+
+**Interpretação:** ao quadruplicar `N`, as razões estimadas vão de aproximadamente 3,97 a 4,06; em cinco dos seis contrastes os ICs individuais incluem 4, e no contraste `N=128→512, L=64` o IC fica acima de 4. Isso não estabelece proporcionalidade exata. Ao quadruplicar `L` de 64 para 256, os três ICs ficam abaixo de 4; de 256 para 1024, dois incluem 4 e um fica abaixo. A variação sugere crescimento menos que proporcional de `T_g` em parte da grade. No tratamento `N=512`, a mediana da vazão cresce de aproximadamente 143 para 155 e 159 milhões de genes/s nos três valores de `L`. Como `Q` é derivada do mesmo tempo, não é confirmação independente. Todos esses números dependem das condições e da incerteza discutidas abaixo.
+
+A correlação entre tempos dos pares e os erros-padrão acima permitem verificar se o pareamento reduziu a variabilidade estimada; uma correlação baixa ou negativa pode torná-lo pouco útil. As diferenças de ordem mostram que pares não são medições simultâneas. Os ICs dependem da distribuição das diferenças e da independência aproximada dos pares; dez pares não permitem demonstrá-las. Como sensibilidade, os ICs de Welch ignoram a estrutura de semente e também dependem de independência. A decisão prática depende do custo de cada configuração, não apenas do p-valor.
+
+```{r}
+ggplot(contrasts, aes(x = ratio, y = reorder(label, ratio))) +
+  geom_vline(xintercept = 1, linetype = 2, colour = "grey45") +
+  geom_errorbar(aes(xmin = ci_low, xmax = ci_high), width = .15, orientation = "y") +
+  geom_point(size = 2, colour = "#0072B2") + scale_x_log10() +
+  labs(title = "Contrastes adjacentes de tempo por geração", subtitle = "Razão maior/menor, IC t individual de 95%; 10 pares por contraste",
+       x = "Razão de médias geométricas (escala log)", y = NULL) + theme_minimal(base_size = 12)
+```
+
+## Pergunta 4: modelos resumem a relação e sugerem interação?
+
+Um modelo resume como o tempo varia com `N` e `L`. O modelo categórico estima cada combinação medida e usa a réplica como bloco fixo: assim, considera uma diferença média por semente. O modelo log-log procura resumir a relação por **elasticidades**. Uma elasticidade de 1 para `N`, por exemplo, corresponde a um aumento aproximado de 1% no tempo para cada aumento pequeno de 1% em `N`, com `L` fixo.
+
+Comparamos as versões log-log com e sem interação: a interação permite que o efeito de um fator dependa do outro. A ANOVA compara essas duas versões sob as hipóteses do modelo. AIC e R² ajustado também ajudam a comparar os ajustes sobre os mesmos dados, mas não provam que um modelo é adequado. No categórico, os níveis de referência são `N=128`, `L=64` e réplica 1. Ao transformar os contrastes da escala logarítmica de volta, obtemos razões de médias geométricas condicionais, não de médias aritméticas. O bloco de réplica não garante independência nem elimina mudanças ao longo do tempo.
+
+```{r}
+baseline <- baseline |> mutate(log_Tg = log(Tg_ns), N_f = factor(N), L_f = factor(L), rep_f = factor(replication))
+m_cat <- lm(log_Tg ~ N_f * L_f + rep_f, data = baseline)
+m_add <- lm(log_Tg ~ log(N) + log(L) + rep_f, data = baseline)
+m_int <- lm(log_Tg ~ log(N) * log(L) + rep_f, data = baseline)
+stopifnot(nrow(model.matrix(m_cat)) == 90, qr(model.matrix(m_cat))$rank == ncol(model.matrix(m_cat)),
+          df.residual(m_cat) == 72, nobs(m_cat) == nobs(m_int), nobs(m_add) == nobs(m_int))
+coef_table <- function(m) {
+  s <- summary(m)$coefficients; ci <- confint(m)
+  tibble(termo = rownames(s), estimativa_log = s[, 1], erro_padrao = s[, 2],
+         ic_low_log = ci[, 1], ic_high_log = ci[, 2], p = s[, 4],
+         exp_estimativa = exp(s[, 1]), exp_ic_low = exp(ci[, 1]), exp_ic_high = exp(ci[, 2]))
+}
+as.data.frame(coef_table(m_cat))
+as.data.frame(coef_table(m_int))
+tibble(modelo = c("categórico", "log-log aditivo", "log-log interação"),
+       parametros = c(length(coef(m_cat)), length(coef(m_add)), length(coef(m_int))),
+       AIC = c(AIC(m_cat), AIC(m_add), AIC(m_int)),
+       r2_ajustado = c(summary(m_cat)$adj.r.squared, summary(m_add)$adj.r.squared, summary(m_int)$adj.r.squared),
+       gl_residual = c(df.residual(m_cat), df.residual(m_add), df.residual(m_int)))
+anova(m_add, m_int)
+```
+
+As elasticidades do modelo com interação são `coef(log(N)) + coef(interação) × log(L)` e a expressão simétrica para `L`. Três níveis por fator limitam a avaliação de curvatura. A comparação categórica é descritiva, sem presumir que seja aninhada ao modelo quantitativo.
+
+```{r}
+b <- coef(m_int)
+elasticity_one <- function(factor, other) {
+  contrast <- setNames(rep(0, length(coef(m_int))), names(coef(m_int)))
+  contrast[if (factor == "N") "log(N)" else "log(L)"] <- 1
+  contrast["log(N):log(L)"] <- log(other)
+  estimate <- sum(contrast * coef(m_int))
+  se <- sqrt(drop(t(contrast) %*% vcov(m_int) %*% contrast))
+  margin <- qt(.975, df.residual(m_int)) * se
+  tibble(fator = factor, outro_nivel = other, elasticidade = estimate,
+         erro_padrao = se, ic_low = estimate - margin, ic_high = estimate + margin)
+}
+elasticities <- bind_rows(lapply(levels_l, function(l) elasticity_one("N", l)),
+                          lapply(levels_n, function(n) elasticity_one("L", n)))
+as.data.frame(elasticities)
+```
+
+**Para que servem os modelos:** o categórico estima as combinações observadas sem impor uma curva e seus coeficientes de interação descrevem mudanças de efeito em relação a `N=128, L=64`. A tabela seguinte exponencia esses coeficientes: cada valor é uma razão de razões condicionais, cujo valor de referência é 1. Os ICs são individuais, não simultâneos; eles não são os ICs dos contrastes pareados da seção anterior.
+
+```{r}
+interaction_cat <- coef_table(m_cat) |> filter(grepl(":", termo)) |>
+  select(termo, exp_estimativa, exp_ic_low, exp_ic_high, p)
+stopifnot(nrow(interaction_cat) == 4, all(interaction_cat$exp_ic_low < 1 & interaction_cat$exp_ic_high > 1))
+as.data.frame(interaction_cat)
+```
+
+Os quatro ICs individuais da interação categórica incluem 1, e a comparação aninhada dos modelos log-log dá p próximo de 0,73. Isso não demonstra ausência de interação: os modelos formulam perguntas diferentes, a grade tem só três níveis por fator e os testes dependem das hipóteses dos resíduos. O categórico apresenta AIC menor que os quantitativos, embora seja mais flexível; o aditivo resume a grade com menos parâmetros. O AIC e o R² não decidem sozinhos a adequação, e os diagnósticos abaixo impedem tratar os ICs como certeza. As elasticidades quantitativas de `N` são próximas de 1 e as de `L` próximas de 0,96. Seus ICs individuais permitem avaliar o valor 1 diretamente, sob as hipóteses do modelo; nem isso prova equivalência ou permite extrapolar.
+
+Os gráficos seguintes mostram resíduos e influência do modelo categórico. Resíduos por ordem usam a ordem planejada global; o gráfico de defasagem compara cada observação baseline com a anterior, embora outras execuções planejadas possam separá-las. A primeira observação não aparece nesse gráfico porque não tem uma baseline anterior; ela permanece nos demais resultados. Gráficos Q-Q, Scale–Location e influência não provam independência; variância desigual ou deriva limitam ICs e testes. Uma análise robusta com apenas dez blocos pode ser instável; sem desenho temporal adicional não se declara corrigida a dependência.
+
+```{r}
+diag <- baseline |> mutate(fitted = fitted(m_cat), residual = resid(m_cat),
+  standardized = rstandard(m_cat), leverage = hatvalues(m_cat), cook = cooks.distance(m_cat)) |>
+  arrange(order) |> mutate(lag_residual = lag(residual))
+tibble(cor_defasagem_baseline = cor(diag$residual[-1], diag$lag_residual[-1]),
+       max_cook = max(diag$cook), limiar_indicativo_4_n = 4 / nrow(diag),
+       n_acima_4_n = sum(diag$cook > 4 / nrow(diag)))
+diag |> arrange(desc(cook)) |>
+  select(run_id, N, L, replication, order, timestamp, status, core_id, residual, cook, context_switches, cpu_migrations) |> head(5) |> as.data.frame()
+par(mfrow = c(2, 2)); plot(m_cat); par(mfrow = c(1, 1))
+par(mfrow = c(2, 2)); plot(m_int); par(mfrow = c(1, 1))
+ggplot(diag, aes(seq_along(cook), cook)) + geom_point(colour = "#0072B2") +
+  geom_hline(yintercept = 4 / nrow(diag), linetype = 2) +
+  labs(title = "Influência no modelo categórico", subtitle = "Linha indicativa 4/n; não é critério de exclusão", x = "Observação em ordem baseline", y = "Distância de Cook") + theme_minimal()
+ggplot(diag, aes(order, residual)) + geom_hline(yintercept = 0, linetype = 2) +
+  geom_point(colour = "#0072B2") + geom_line(alpha = .35) +
+  labs(title = "Resíduos por ordem de execução", x = "Ordem global planejada", y = "Resíduo em log(ns/geração)") + theme_minimal()
+diag |> filter(!is.na(lag_residual)) |> ggplot(aes(lag_residual, residual)) + geom_hline(yintercept = 0, linetype = 2) +
+  geom_vline(xintercept = 0, linetype = 2) + geom_point(colour = "#0072B2") +
+  labs(title = "Resíduos baseline consecutivos", x = "Resíduo anterior", y = "Resíduo atual") + theme_minimal()
+diag |> pivot_longer(c(N, L), names_to = "fator", values_to = "nivel") |>
+  ggplot(aes(factor(nivel), residual)) + geom_hline(yintercept = 0, linetype = 2) +
+  geom_boxplot(outlier.shape = NA) + geom_point(position = position_jitter(width = .12, seed = 20261206), alpha = .6) +
+  facet_wrap(~fator, scales = "free_x") + labs(title = "Resíduos por fator", x = "Nível", y = "Resíduo em log(ns/geração)") + theme_minimal()
+```
+
+A identificação por Cook é um convite à investigação, não uma regra de exclusão. Para examinar premissas dos contrastes, os gráficos de diferenças abaixo preservam todas as dez sementes; padrões visíveis não constituem teste definitivo de normalidade ou independência.
+
+```{r}
+contrast_diffs <- bind_rows(lapply(seq_len(nrow(contrast_specs)), function(i) {
+  s <- contrast_specs[i, ]
+  a <- if (s$factor == "N") filter(baseline, N == s$low, L == s$fixed) else filter(baseline, L == s$low, N == s$fixed)
+  b <- if (s$factor == "N") filter(baseline, N == s$high, L == s$fixed) else filter(baseline, L == s$high, N == s$fixed)
+  inner_join(select(a, replication, seed, a = Tg_ns), select(b, replication, seed, b = Tg_ns),
+             by = c("replication", "seed"), relationship = "one-to-one") |>
+    mutate(label = contrasts$label[i], difference = log(b) - log(a))
+}))
+ggplot(contrast_diffs, aes(sample = difference)) + stat_qq(size = 1) + stat_qq_line() +
+  facet_wrap(~label, scales = "free", ncol = 3) +
+  labs(title = "Q-Q das diferenças pareadas", subtitle = "10 pares por contraste", x = "Quantil teórico", y = "Diferença de log-tempos") + theme_minimal(base_size = 10)
+```
+
+## Pergunta 5: quanto os diagnósticos limitam as conclusões?
+
+O bootstrap é uma forma de examinar a variação das estimativas por reamostragem. Aqui sorteamos dez blocos de sementes com reposição, preservando juntos os nove tratamentos de cada bloco, e repetimos o sorteio 5.000 vezes com semente 20261206. Os ICs percentis de 95% são individuais e exploratórios. Eles dependem de os blocos serem aproximadamente independentes e comparáveis — algo que a coleta sequencial não garante. Com apenas dez blocos, os intervalos podem ser instáveis e não corrigem possível deriva temporal.
+
+```{r}
+set.seed(20261206)
+blocks <- sort(unique(baseline$replication))
+diff_matrix <- vapply(contrasts$label, function(label) {
+  x <- filter(contrast_diffs, .data$label == !!label)
+  stopifnot(nrow(x) == length(blocks), !anyDuplicated(x$replication))
+  x$difference[match(blocks, x$replication)]
+}, numeric(length(blocks)))
+bootstrap_ratios <- t(replicate(5000, {
+  sampled <- sample(seq_along(blocks), replace = TRUE)
+  exp(colMeans(diff_matrix[sampled, , drop = FALSE]))
+}))
+bootstrap_ci <- tibble(label = contrasts$label, ratio = contrasts$ratio,
+  t_low = contrasts$ci_low, t_high = contrasts$ci_high,
+  boot_low = apply(bootstrap_ratios, 2, quantile, probs = .025),
+  boot_high = apply(bootstrap_ratios, 2, quantile, probs = .975))
+as.data.frame(bootstrap_ci)
+```
+
+A tabela seguinte relaciona diretamente os ICs pareados, de Welch e bootstrap. O método de Welch ignora os pares e o bootstrap preserva blocos de sementes; ambos ainda necessitam de independência adequada e não corrigem deriva temporal. A sobreposição dos intervalos e a permanência da direção dos efeitos são comparações de sensibilidade, não validação das hipóteses.
+
+```{r}
+sensitivity_contrasts <- contrasts |> select(label, ratio, ci_low, ci_high, welch_ratio, welch_low, welch_high) |>
+  left_join(select(bootstrap_ci, label, boot_low, boot_high), by = "label", relationship = "one-to-one") |>
+  mutate(t_excludes_one = ci_low > 1 | ci_high < 1,
+         welch_excludes_one = welch_low > 1 | welch_high < 1,
+         bootstrap_excludes_one = boot_low > 1 | boot_high < 1)
+stopifnot(nrow(sensitivity_contrasts) == 12, all(sensitivity_contrasts$t_excludes_one),
+          all(sensitivity_contrasts$welch_excludes_one), all(sensitivity_contrasts$bootstrap_excludes_one),
+          all(sensitivity_contrasts$ci_low > 1), all(sensitivity_contrasts$welch_low > 1), all(sensitivity_contrasts$boot_low > 1))
+as.data.frame(sensitivity_contrasts)
+```
+
+Os três métodos apontam razões acima de 1 nos 12 contrastes e mostram intervalos de amplitude comparável para os dados observados. Isso reforça descritivamente a direção do crescimento do tempo, mas não a independência dos pares e tampouco proporcionalidade exata a quatro. As estimativas pontuais de Welch e pareada são iguais nesta grade completa e balanceada, embora seus intervalos difiram. A comparação é retrospectiva; os ICs de sensibilidade são individuais e não ajustados para multiplicidade.
+
+A classificação em torno de 4 é mais sensível ao método. Por exemplo, para `N=512→2048, L=64`, o IC t pareado é aproximadamente [3,933; 4,001], o de Welch é [3,931; 4,003] e o bootstrap é [3,939; 3,994]. O primeiro fica muito próximo de 4; uma mudança de lado de um limite não demonstra uma diferença prática nem prova qual método está correto. Os intervalos abaixo permitem investigar os demais contrastes.
+
+```{r}
+classify_four <- function(low, high) {
+  if_else(high < 4, "abaixo", if_else(low > 4, "acima", "contém"))
+}
+sensitivity_contrasts |> transmute(label, t_4 = classify_four(ci_low, ci_high),
+  welch_4 = classify_four(welch_low, welch_high), bootstrap_4 = classify_four(boot_low, boot_high)) |> as.data.frame()
+```
+
+Também é mostrada uma análise de influência exploratória que retira **somente para comparação** a observação de maior distância de Cook, sem alterar os dados nem os resultados principais. Uma observação influente não é necessariamente inválida; a variação dos coeficientes não mede todo o efeito de uma eventual dependência.
+
+```{r}
+most_influential <- which.max(cooks.distance(m_cat))
+m_sensitivity <- lm(log_Tg ~ N_f * L_f + rep_f, data = baseline[-most_influential, ])
+sensitivity_coef <- tibble(termo = names(coef(m_cat)), completo = unname(coef(m_cat)),
+       sem_maior_cook = unname(coef(m_sensitivity)),
+       diferenca_log = unname(coef(m_sensitivity) - coef(m_cat)),
+       ic_low = confint(m_cat)[, 1], ic_high = confint(m_cat)[, 2],
+       ic_low_sensibilidade = confint(m_sensitivity)[, 1], ic_high_sensibilidade = confint(m_sensitivity)[, 2])
+stopifnot(baseline$run_id[most_influential] == "ag-onemax-performance-main-0014",
+          all(sensitivity_coef$ic_low_sensibilidade[grepl(":", sensitivity_coef$termo)] < 0),
+          all(sensitivity_coef$ic_high_sensibilidade[grepl(":", sensitivity_coef$termo)] > 0),
+          sensitivity_coef$ic_low_sensibilidade[sensitivity_coef$termo == "N_f512"] > log(4))
+as.data.frame(sensitivity_coef)
+baseline[most_influential, c("run_id", "N", "L", "replication", "order", "Tg_ns")]
+```
+
+Os resíduos têm caudas discrepantes no Q-Q, cinco distâncias de Cook acima de 4/n e um agrupamento de resíduos negativos seguido de positivos na ordem; isso sugere possível deriva e limita a confiança nos testes, mesmo com correlação de defasagem de aproximadamente 0,12. O pareamento tem correlação negativa em seis dos 12 contrastes e neles aumenta o erro-padrão frente à comparação sem pareamento. Welch e bootstrap são sensibilidades sob hipóteses distintas, sem resolver a dependência temporal. Retirar apenas o ponto de maior Cook altera alguns coeficientes em até aproximadamente 0,009 na escala log; não justifica removê-lo.
+
+A observação mais influente é `ag-onemax-performance-main-0014` (`N=128`, `L=1024`, réplica 8, ordem 14). Ela e os outros quatro maiores valores de Cook têm status e CPU efetivo na tabela de diagnóstico; a presença de sucesso e afinidade correta, por si só, não explica nem invalida o valor. Os contadores de trocas de contexto e migrações estão ausentes no `baseline`, portanto não permitem atribuir esses resíduos a interferência ou migração. Não se identificou uma causa com os campos disponíveis; nenhum ponto foi excluído.
+
+O ajuste sem a observação de maior Cook altera alguns coeficientes em até cerca de 0,009 na escala log; a tabela mostra também os ICs antes e depois. Os quatro ICs individuais dos termos de interação categórica continuam incluindo zero na escala log. Para o contraste de referência de `N=128→512` com `L=64`, o IC categórico permanece acima de log(4), mas isso é uma análise exploratória de um ponto, distinta dos ICs pareados. A remoção para sensibilidade não é uma decisão de exclusão, e um único ponto não representa todas as fontes de dependência. Os p-valores e ICs de interação e proximidade com proporcionalidade são mais sensíveis às hipóteses do que a direção muito maior que 1 dos contrastes, mas nenhuma dessas análises elimina a incerteza temporal.
+
+## Síntese: resposta à pergunta de pesquisa
+
+**Observado:** na plataforma e na grade 3 × 3, aumentar `N` ou `L` aumentou o tempo por geração; os contrastes adjacentes de `N` ficaram próximos de quatro, e a vazão tendeu a subir com `L`. O perfil instrumentado concentrou o tempo na mutação. As medidas resumem dez réplicas baseline ou cinco réplicas diagnósticas por tratamento, não outras máquinas.
+
+**Interpretação plausível:** o trabalho de percorrer `N × L` genes na mutação é coerente com o crescimento observado. O modelo categórico descreve as combinações medidas; o log-log resume elasticidades e testa uma interação quantitativa específica. O ajuste aditivo é mais simples, enquanto o categórico acomoda mais diferenças entre tratamentos. Os dados não comprovam proporcionalidade exata nem ausência de interação.
+
+**Limite da conclusão:** os modelos usam `baseline`, enquanto `phases` e `perf` são campanhas distintas; não medem simultaneamente uma causa. Resíduos e influência levantam dúvidas sobre independência temporal e aproximada normalidade. Welch, bootstrap e exclusão apenas para sensibilidade não resolvem essas dúvidas; tratar p-valores e ICs como condicionais. Os resultados e sua relevância prática devem ser revisados pelo grupo antes de integrar o relatório. Não houve teste de alternativa de mutação, portanto não há ganho medido a recomendar.
+
+## Composição, vazão e contadores: figuras complementares
+
+Nos gráficos de vazão e da diferença entre modos, cada ponto representa uma execução ou um par, respectivamente. No gráfico de interação, os pontos são médias de tempo; no gráfico de contadores, são médias de razões por execução e as barras são ICs t individuais de 95%, com cinco réplicas. As linhas ligam apenas níveis medidos. Nas barras de fases, os valores são percentuais médios por execução, e o restante reúne trechos não atribuídos a uma fase. A diferença entre modos usa cinco pares de campanhas em momentos diferentes e está sujeita à variação do ambiente.
+
+```{r}
+ggplot(baseline, aes(factor(N), Q_mgenes_s)) +
+  geom_point(position = position_jitter(width = .08, seed = 20261206), alpha = .6, colour = "#0072B2") +
+  facet_wrap(~L, labeller = label_both) + scale_y_log10() +
+  labs(title = "Vazão por tratamento", subtitle = "10 observações por tratamento; escala logarítmica", x = "População N", y = "Milhões de genes/s (escala log)") + theme_minimal()
+ggplot(base_summary, aes(factor(N), time_per_generation_mean_ns / 1e6, colour = factor(L), group = L)) +
+  geom_point(size = 2) + geom_line() + scale_y_log10() + scale_colour_viridis_d(name = "L", end = .8) +
+  labs(title = "Interação entre N e L", subtitle = "Média aritmética de tempo; 10 observações por tratamento", x = "População N", y = "Tempo por geração (ms, escala log)") + theme_minimal()
+phase_plot <- bind_rows(phase_long |> select(N, L, replication, phase, percent),
+  paired |> mutate(phase = "restante", percent = 100 * (wall_time_ns - phase_eval_ns - phase_selection_ns - phase_crossover_ns - phase_mutation_ns - phase_replacement_ns) / wall_time_ns) |>
+    select(N, L, replication, phase, percent)) |>
+  group_by(N, L, phase) |> summarise(percent = mean(percent), .groups = "drop") |>
+  mutate(phase = recode(phase, !!!as.list(phase_names)))
+ggplot(phase_plot, aes(factor(N), percent, fill = phase)) + geom_col() + facet_wrap(~L, labeller = label_both) +
+  scale_fill_viridis_d(name = "Fase", end = .9) + labs(title = "Composição média do tempo instrumentado", subtitle = "5 execuções phases por tratamento", x = "População N", y = "Percentual médio do tempo (%)") + theme_minimal()
+ggplot(paired, aes(factor(N), overhead)) + geom_hline(yintercept = 0, linetype = 2) +
+  geom_point(position = position_jitter(width = .1, seed = 20261206), colour = "#0072B2") + facet_wrap(~L, labeller = label_both) +
+  labs(title = "Diferença entre fases e baseline", subtitle = "5 pares por tratamento; campanhas em momentos distintos", x = "População N", y = "Diferença relativa ao baseline (%)") + theme_minimal()
+perf_ci <- bind_rows(ipc, cache) |> group_by(N, L, metric) |>
+  summarise(n = n(), mean = mean(value), se = sd(value) / sqrt(n()),
+            low = mean - qt(.975, n() - 1) * se, high = mean + qt(.975, n() - 1) * se, .groups = "drop")
+ggplot(perf_ci, aes(factor(N), mean)) + geom_errorbar(aes(ymin = low, ymax = high), width = .15) +
+  geom_point(colour = "#0072B2") + facet_grid(metric ~ L, scales = "free_y", labeller = label_both) +
+  labs(title = "Contadores por tratamento", subtitle = "Média de razões por execução e IC t individual de 95%; n = 5", x = "População N", y = "IPC (instruções/ciclo) ou taxa de cache (%)") + theme_minimal()
+```
+
 ## Ambiente e limites
 
 ```{r}
@@ -173,4 +483,4 @@ cat("Quarto:", Sys.getenv("ETAPA3_QUARTO_VERSION"), "\n")
 sessionInfo()
 ```
 
-Esta é a preparação reproduzível da análise final. Contrastes, intervalos de confiança, multiplicidade, modelos e diagnósticos pertencem à etapa seguinte; interpretação e aceitação humanas permanecem necessárias. A variabilidade observada não representa outras máquinas, e a ordem aleatória não garante ausência de deriva.
+A interpretação e a aceitação humanas dos contrastes, modelos e figuras permanecem necessárias. A variabilidade observada não representa outras máquinas, e a ordem aleatória não garante ausência de deriva.
