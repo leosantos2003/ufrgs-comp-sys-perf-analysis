@@ -306,6 +306,29 @@ Para cada uso relevante, informe: qual ferramenta foi usada, como ela foi usada,
 | Decisão | pendente |
 | Pendências ou limitações | O template continua disponível localmente, mas clones novos não o receberão depois do commit. |
 
+## Registro do agente — 2026-12-06: auditoria inicial da Etapa 3
+
+| Campo | Registro |
+|---|---|
+| Ferramenta | Codex, assistente de programação, com autonomia para leitura, verificação e redação solicitadas. |
+| Como foi usada | O agente confrontou plano, enunciado local, configuração, DOE, manifestos, inventários, dados brutos e validador; executou verificações existentes e documentou uma decisão provisória sobre novas medições. |
+| Dados fornecidos | Repositório local, planos das Etapas 2 e 3, `Projeto.pdf`, campanhas brutas, snapshots históricos e inventários. |
+| O que ajudou a produzir | `docs/labbook/2026-12-06-auditoria-etapa-3.md`, seu link no índice, um registro de dificuldade e esta declaração. Nenhum dado bruto ou controle do AG foi alterado. |
+| Como a saída foi avaliada | Contagens, pares históricos, status, controles, identidades, sementes e limites foram confrontados com as evidências preservadas. As notas permanecem atribuídas ao plano, pois não foi encontrada fonte independente. |
+| Verificação automática | `make test`, `make check-design`, `make check-archive-inputs`, `make check-data`, `sha256sum`, leitura de CSVs e manifestos, `git check-ignore` e `git diff --check`. |
+| Verificação humana | Pendente: o grupo deve conferir evidências, notas, requisitos, limites e decisão sobre coleta antes de aceitar este estado. |
+
+## Revisão humana do registro de 2026-12-06 — auditoria inicial da Etapa 3
+
+| Campo | Registro |
+|---|---|
+| Pessoas que revisaram | Leonardo e Felipe |
+| O que foi revisado | Auditoria de dados, DOE, controles, requisitos e decisão sobre novas medições. |
+| Como foi conferido | Leitura da auditoria e comparação com manifestos, inventários, configuração, DOE e enunciado. |
+| Comandos e resultado | `make test`, `make check-design`, `make check-archive-inputs`, `make check-data` e `git diff --check` — passaram. |
+| Decisão | aceito |
+| Pendências ou limitações | Nenhuma |
+
 ## Modelo para o próximo par de registros
 
 Para cada novo uso, acrescente primeiro o registro do agente e, imediatamente abaixo, a revisão humana correspondente. Copie e preencha o bloco de revisão abaixo.

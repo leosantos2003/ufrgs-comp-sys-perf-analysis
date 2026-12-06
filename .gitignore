@@ -22,6 +22,9 @@ __pycache__/
 .Rhistory
 Projeto.pdf
 graphics-material/
+material/
+plano-implementacao-etapa-2.md
+plano-implementacao-etapa-3.md
 
 # Intermediários da compilação Beamer. As fontes e PDFs finais em slides/
 # fazem parte da entrega e, portanto, não são ignorados.
