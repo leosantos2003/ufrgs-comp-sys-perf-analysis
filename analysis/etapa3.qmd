@@ -1,0 +1,176 @@
+---
+title: "Etapa 3 — dados e análise reproduzível"
+subtitle: "OneMax sequencial: população e comprimento do cromossomo"
+lang: pt-BR
+format:
+  html:
+    toc: true
+    embed-resources: true
+execute:
+  echo: true
+  warning: false
+---
+
+## Pergunta e unidade de observação
+
+Como `N` e `L` afetam o custo computacional do AG? O estudo trata de desempenho na plataforma observada. Uma execução planejada é uma observação: o lote `B` repete a mesma semente e não cria réplicas independentes. Os dados abaixo são produzidos por `make validate-data`, que verifica os brutos e recusa linhas inválidas; não há exclusão silenciosa. A tentativa perf recusada antes da coleta permanece preservada nos dados brutos, fora das campanhas selecionadas.
+
+## Importação e integridade
+
+Os identificadores, inclusive semente e checksum de 64 bits, são lidos como texto. A chave de uma execução inclui a campanha, pois `run_id` é reutilizado entre DOEs históricos. A associação ao inventário é muitos-para-um por campanha e modo.
+
+```{r}
+library(readr)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+
+med <- read_csv("../data/processed/measurements.csv", col_types = cols(
+  .default = col_character(),
+  order = col_integer(), target_core = col_integer(), core_id = col_integer(),
+  N = col_integer(), L = col_integer(), G = col_integer(), batch = col_integer(),
+  replication = col_integer(), p_c = col_double(), p_m = col_double(),
+  wall_time_ns = col_double(), phase_eval_ns = col_double(),
+  phase_selection_ns = col_double(), phase_crossover_ns = col_double(),
+  phase_mutation_ns = col_double(), phase_replacement_ns = col_double(),
+  cycles = col_double(), instructions = col_double(),
+  cache_references = col_double(), cache_misses = col_double(),
+  perf_running_percent = col_character()), show_col_types = FALSE)
+env <- read_csv("../data/processed/environment.csv", col_types = cols(.default = col_character()), show_col_types = FALSE)
+stopifnot(nrow(problems(med)) == 0, nrow(problems(env)) == 0,
+          !anyDuplicated(med[c("source_campaign", "run_id")]),
+          !anyDuplicated(env[c("source_campaign", "measurement_mode")]),
+          all(med$status == "success"), all(is.na(med$exclusion_reason)),
+          all(!is.na(med$seed)), all(grepl("^[0-9]+$", med$seed)),
+          all(med$wall_time_ns > 0), all(med$N > 0 & med$L > 0 & med$G > 0 & med$batch > 0))
+stopifnot(nrow(anti_join(med, env, by = c("source_campaign", "measurement_mode"))) == 0,
+          nrow(anti_join(env, med, by = c("source_campaign", "measurement_mode"))) == 0)
+med <- left_join(med, select(env, source_campaign, measurement_mode, cpu_model, power_state),
+                 by = c("source_campaign", "measurement_mode"), relationship = "many-to-one")
+stopifnot(nrow(med) == 225)
+coverage <- med |>
+  mutate(group = if_else(measurement_mode == "perf", perf_group, measurement_mode)) |>
+  count(N, L, group, name = "n")
+expected <- expand_grid(N = c(128L, 512L, 2048L), L = c(64L, 256L, 1024L),
+                        group = c("baseline", "phases", "ipc_user", "cache_user")) |>
+  mutate(expected = if_else(group == "baseline", 10L, 5L))
+stopifnot(nrow(coverage) == 36, nrow(anti_join(expected, coverage, by = c("N", "L", "group"))) == 0,
+          all(left_join(expected, coverage, by = c("N", "L", "group"), relationship = "one-to-one")$n == expected$expected))
+coverage |> pivot_wider(names_from = group, values_from = n)
+```
+
+O validador registra os motivos de falha e interrompe a análise se uma observação selecionada for inválida. Os dados atuais têm 90 observações baseline, 45 de fases e 45 de cada grupo de contadores; nenhuma foi excluída. A separação por modo preserva as unidades e evita tratar contadores de campanhas distintas como simultâneos.
+
+## Respostas por execução
+
+`T_g` é o tempo por geração em nanossegundos; `Q` é a vazão em milhões de genes/s, calculada com tempo em segundos. As razões de perf usam somente eventos medidos juntos, no mesmo grupo e sem multiplexação. Uma média das razões descreve a execução média, não a razão entre somas.
+
+```{r}
+baseline <- med |> filter(measurement_mode == "baseline") |>
+  mutate(Tg_ns = wall_time_ns / (batch * G), Q_mgenes_s = batch * N * L * G / (wall_time_ns / 1e9) / 1e6)
+phases <- med |> filter(measurement_mode == "phases")
+ipc <- med |> filter(measurement_mode == "perf", perf_group == "ipc_user")
+cache <- med |> filter(measurement_mode == "perf", perf_group == "cache_user")
+stopifnot(all(ipc$perf_multiplexed == "no"), all(cache$perf_multiplexed == "no"),
+          all(ipc$cycles > 0 & ipc$instructions > 0),
+          all(cache$cache_references > 0 & cache$cache_misses >= 0))
+ipc <- ipc |> mutate(value = instructions / cycles, metric = "IPC")
+cache <- cache |> mutate(value = 100 * cache_misses / cache_references, metric = "cache_miss_percent")
+base_summary <- baseline |> group_by(N, L) |> summarise(n = n(),
+  time_per_generation_median_ns = median(Tg_ns), time_per_generation_mean_ns = mean(Tg_ns),
+  time_per_generation_stddev_ns = sd(Tg_ns), time_per_generation_cv_percent = 100 * sd(Tg_ns) / mean(Tg_ns),
+  throughput_median_mgenes_s = median(Q_mgenes_s), throughput_mean_mgenes_s = mean(Q_mgenes_s),
+  throughput_stddev_mgenes_s = sd(Q_mgenes_s), throughput_cv_percent = 100 * sd(Q_mgenes_s) / mean(Q_mgenes_s),
+  q25_ns = quantile(Tg_ns, .25), q75_ns = quantile(Tg_ns, .75), .groups = "drop")
+base_summary
+```
+
+A mediana resume a execução típica sem supor simetria; o desvio-padrão e os quartis descrevem dispersão entre réplicas, não incerteza da média. As observações são mostradas para permitir examinar dispersão e assimetria. Os dados refletem uma única máquina e não provam independência temporal.
+
+```{r}
+ggplot(baseline, aes(x = factor(N), y = Tg_ns / 1e6)) +
+  geom_point(position = position_jitter(width = 0.08, height = 0, seed = 20261206), alpha = .65) +
+  facet_wrap(~L, labeller = label_both) + scale_y_log10() +
+  labs(title = "Tempo por geração nas réplicas baseline", subtitle = "10 observações por tratamento; escala vertical logarítmica",
+       x = "População N", y = "Tempo por geração (ms, escala log)") + theme_minimal()
+```
+
+## Fases e contadores
+
+Os pares de fases são associados por `N`, `L`, `G`, `B`, réplica e semente, com verificação de cardinalidade. As campanhas ocorreram em momentos diferentes; o overhead é diagnóstico e pode refletir variação ambiental. A participação de cada fase é calculada por execução antes da agregação.
+
+```{r}
+keys <- c("N", "L", "G", "batch", "replication", "seed")
+stopifnot(!anyDuplicated(baseline[keys]), !anyDuplicated(phases[keys]),
+          nrow(anti_join(phases, baseline, by = keys)) == 0)
+paired <- phases |> left_join(select(baseline, all_of(keys), baseline_ns = wall_time_ns),
+                               by = keys, relationship = "one-to-one") |>
+  mutate(overhead = 100 * (wall_time_ns - baseline_ns) / baseline_ns)
+phase_long <- paired |> pivot_longer(c(phase_eval_ns, phase_selection_ns, phase_crossover_ns,
+                                      phase_mutation_ns, phase_replacement_ns),
+                                    names_to = "phase", values_to = "phase_ns") |>
+  mutate(percent = 100 * phase_ns / wall_time_ns)
+phase_summary <- phase_long |> group_by(N, L, phase) |>
+  summarise(phase_mean = mean(percent), phase_median = median(percent), .groups = "drop")
+overhead_summary <- paired |> group_by(N, L) |>
+  summarise(paired_replicates = n(), median_overhead_percent = median(overhead),
+            mean_overhead_percent = mean(overhead), .groups = "drop")
+perf_summary <- bind_rows(ipc, cache) |> group_by(N, L, metric) |>
+  summarise(n = n(), median = median(value), mean = mean(value), stddev = sd(value),
+            cv_percent = 100 * sd(value) / mean(value), .groups = "drop")
+overhead_summary
+perf_summary
+```
+
+O grupo `ipc_user` mede instruções e ciclos juntos; `cache_user` mede faltas e referências juntas. Os eventos genéricos de cache não identificam uma falta L1. Com cinco observações por tratamento, estas tabelas são descritivas; contadores, fases e baseline não estabelecem causalidade entre si.
+
+## Conferência contra a Etapa 2
+
+O alvo reconstrói primeiro as tabelas da Etapa 2. Comparamos contagens, médias, medianas, desvio-padrão e CV de tempo, vazão, IPC e cache; também médias e medianas por fase e overhead pareado em todos os tratamentos. A tolerância é relativa de 1e-10 (com piso absoluto 1e-10), para diferenças de ponto flutuante. Intervalos bootstrap não são comparados: os geradores e sementes de R e Python não produzem as mesmas reamostragens. Uma divergência das métricas verificadas interrompe a renderização.
+
+```{r}
+read_ref <- function(file) {
+  x <- read_csv(file, show_col_types = FALSE)
+  stopifnot(nrow(problems(x)) == 0)
+  x
+}
+check_metrics <- function(actual, reference, keys, metrics) {
+  stopifnot(!anyDuplicated(actual[keys]), !anyDuplicated(reference[keys]),
+            nrow(anti_join(actual, reference, by = keys)) == 0,
+            nrow(anti_join(reference, actual, by = keys)) == 0)
+  joined <- inner_join(actual, reference, by = keys, suffix = c("_r", "_etapa2"), relationship = "one-to-one")
+  for (metric in metrics) {
+    a <- joined[[paste0(metric, "_r")]]; b <- joined[[paste0(metric, "_etapa2")]]
+    if (any(!is.finite(a) | !is.finite(b) | abs(a - b) > 1e-10 * pmax(1, abs(b))))
+      stop(paste("Divergência frente à Etapa 2:", metric))
+  }
+  tibble(comparacoes = nrow(joined) * length(metrics), resultado = "concorda")
+}
+ref_base <- read_ref("../data/processed/baseline-treatment-summary.csv")
+ref_phase <- read_ref("../data/processed/phase-summary.csv")
+ref_perf <- read_ref("../data/processed/perf-treatment-summary.csv")
+base_metrics <- c("n", "time_per_generation_median_ns", "time_per_generation_mean_ns", "time_per_generation_stddev_ns", "time_per_generation_cv_percent", "throughput_median_mgenes_s", "throughput_mean_mgenes_s", "throughput_stddev_mgenes_s", "throughput_cv_percent")
+phase_names <- c(phase_eval_ns = "avaliação", phase_selection_ns = "seleção", phase_crossover_ns = "crossover", phase_mutation_ns = "mutação", phase_replacement_ns = "substituição")
+phase_wide <- phase_summary |> mutate(phase = unname(phase_names[phase])) |>
+  pivot_longer(c(phase_mean, phase_median), names_to = "stat", values_to = "value") |>
+  mutate(name = paste0(phase, if_else(stat == "phase_mean", "_mean_percent", "_median_percent"))) |>
+  select(N, L, name, value) |> pivot_wider(names_from = name, values_from = value)
+phase_compare <- left_join(overhead_summary, phase_wide, by = c("N", "L"), relationship = "one-to-one")
+phase_metrics <- c("paired_replicates", "median_overhead_percent", "mean_overhead_percent", as.vector(outer(unname(phase_names), c("_mean_percent", "_median_percent"), paste0)))
+bind_rows(
+  baseline = check_metrics(base_summary, ref_base, c("N", "L"), base_metrics),
+  fases = check_metrics(phase_compare, ref_phase, c("N", "L"), phase_metrics),
+  perf = check_metrics(perf_summary, ref_perf, c("N", "L", "metric"), c("n", "median", "mean", "stddev", "cv_percent")),
+  .id = "conjunto")
+```
+
+## Ambiente e limites
+
+```{r}
+env |> select(source_campaign, measurement_mode, captured_at, cpu_model, target_core, power_state)
+Sys.info()
+cat("Quarto:", Sys.getenv("ETAPA3_QUARTO_VERSION"), "\n")
+sessionInfo()
+```
+
+Esta é a preparação reproduzível da análise final. Contrastes, intervalos de confiança, multiplicidade, modelos e diagnósticos pertencem à etapa seguinte; interpretação e aceitação humanas permanecem necessárias. A variabilidade observada não representa outras máquinas, e a ordem aleatória não garante ausência de deriva.

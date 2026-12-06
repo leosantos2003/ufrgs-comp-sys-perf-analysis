@@ -4,7 +4,7 @@ PHASES_BASELINE ?= data/raw/baseline-2026-11-07T17_08_32-03_00
 
 QUARTO ?= quarto
 
-.PHONY: help all build test run environment design check-design pilot check-pilot calibrate-remaining check-calibrate-remaining baseline check-baseline phases check-phases perf check-perf archive-inputs check-archive-inputs validate-data check-data analyse slides clean
+.PHONY: help all build test run environment design check-design pilot check-pilot calibrate-remaining check-calibrate-remaining baseline check-baseline phases check-phases perf check-perf archive-inputs check-archive-inputs validate-data check-data analyse analyse-etapa3 slides clean
 
 help:
 	@printf '%s\n' 'Alvos disponíveis:'
@@ -29,6 +29,7 @@ help:
 	@printf '%s\n' '  make validate-data - valida as campanhas brutas e gera os CSVs tratados'
 	@printf '%s\n' '  make check-data - valida as campanhas brutas sem gerar derivados'
 	@printf '%s\n' '  make analyse - recria tabelas, figuras e o caderno HTML renderizado'
+	@printf '%s\n' '  make analyse-etapa3 - valida e renderiza a análise R da Etapa 3'
 	@printf '%s\n' '  make slides - compila os slides da Etapa 2 (requer pdflatex e Inkscape)'
 	@printf '%s\n' '  make all - executa verificações reproduzíveis e renderiza a análise'
 	@printf '%s\n' '  make clean  - remove somente build/'
@@ -95,6 +96,10 @@ check-data: check-archive-inputs
 
 analyse: validate-data
 	python3 ./scripts/render_analysis.py --quarto "$(QUARTO)"
+
+analyse-etapa3: validate-data
+	python3 -c 'import sys; sys.path.insert(0, "scripts"); import render_analysis as r; r.execute_cells(r.DEFAULT_QMD)'
+	QUARTO="$(QUARTO)" python3 ./scripts/render_etapa3.py
 
 slides:
 	./scripts/build_slides.sh

@@ -329,6 +329,30 @@ Para cada uso relevante, informe: qual ferramenta foi usada, como ela foi usada,
 | Decisão | aceito |
 | Pendências ou limitações | Nenhuma |
 
+
+## Registro do agente — 2026-12-06: ambiente R e análise literal
+
+| Campo | Registro |
+|---|---|
+| Ferramenta | Codex, assistente de programação, com autonomia para implementar e testar o item 2. |
+| Como foi usada | Leitura dos planos, configuração, auditoria e análise existente; criação do caderno R, verificação de dados e ambiente, comparação com a Etapa 2 e documentação. |
+| Dados fornecidos | Repositório local, campanhas selecionadas, inventários, tabelas reconstruídas e instruções do grupo. |
+| O que ajudou a produzir | `analysis/etapa3.qmd`, `renv.lock`, scripts e alvo de renderização, `results/etapa3.html`, README e registros do labbook e dificuldades. Não foram alterados dados brutos ou controles. |
+| Como a saída foi avaliada | O validador conferiu campanhas; as chaves, cardinalidade, modos e cobertura são verificadas em R; 288 valores de contagem e estatísticas concordaram com a Etapa 2 na tolerância documentada. |
+| Verificação automática | `make test`, `python3 -m py_compile scripts/render_etapa3.py`, `make analyse-etapa3` com caches XDG em `/tmp` e `git diff --check`. |
+| Verificação humana | Pendente: grupo deve conferir código, métodos, gráficos, resultados, redação e limites; restauração em ambiente limpo não foi testada. |
+
+## Revisão humana do registro de 2026-12-06 — análise literal R
+
+| Campo | Registro |
+|---|---|
+| Pessoas que revisaram | Leonardo e Felipe |
+| O que foi revisado | Caderno R, cálculos, comparação com a Etapa 2, gráfico e documentação. |
+| Como foi conferido | Leitura do código e do HTML e comparação das saídas com as tabelas da Etapa 2. |
+| Comandos e resultado | `make analyse-etapa3`, `make test` e `git diff --check` — passaram. |
+| Decisão | aceito |
+| Pendências ou limitações | Restauração em ambiente limpo ainda não testada; contrastes, modelos e diagnósticos serão feitos em seguida. |
+
 ## Modelo para o próximo par de registros
 
 Para cada novo uso, acrescente primeiro o registro do agente e, imediatamente abaixo, a revisão humana correspondente. Copie e preencha o bloco de revisão abaixo.

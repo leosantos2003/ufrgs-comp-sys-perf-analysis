@@ -36,3 +36,8 @@ slides/*.out
 slides/*.snm
 slides/*.toc
 slides/svg-inkscape/
+
+# Biblioteca e intermediários locais da análise R
+renv/library/
+renv/staging/
+analysis/.rendered-etapa3/
