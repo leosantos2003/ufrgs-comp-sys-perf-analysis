@@ -53,7 +53,7 @@ make check-data     # valida as campanhas brutas sem gerar dados derivados
 make validate-data  # gera data/processed/ a partir das campanhas validadas
 make analyse        # recria tabelas, SVGs e results/etapa2.html
 make analyse-etapa3 # valida dados e renderiza o caderno R da Etapa 3
-make slides         # compila slides/slides-etapa-2.tex para PDF
+make slides         # compila slides/slides-etapa-3.tex para PDF
 make all            # verificações reproduzíveis e análise renderizada
 ./build/ag_bench --help
 ```
@@ -155,7 +155,7 @@ Os arquivos brutos registram os caminhos absolutos observados durante a coleta. 
 
 A análise literal R está em [analysis/etapa3.qmd](analysis/etapa3.qmd). Para reconstruí-la, use R 4.3.3, Quarto 1.10.18, Python 3 e os pacotes e versões de [renv.lock](renv.lock). Instale primeiro `renv` 1.0.3 e, na raiz, execute `Rscript -e 'renv::restore(prompt = FALSE)'`; a restauração pode exigir acesso ao CRAN e bibliotecas de desenvolvimento do sistema. Depois execute `make analyse-etapa3`. O alvo valida as campanhas, reconstrói as tabelas comparáveis da Etapa 2, confere as versões e renderiza `results/etapa3.html`; uma diferença nas métricas verificadas interrompe a execução. Para Quarto fora do PATH, informe `make analyse-etapa3 QUARTO=/caminho/para/quarto`. O `make all` continua sendo a verificação da Etapa 2. A restauração de dependências e a análise final completa têm limites descritos no labbook.
 
-Os slides da Etapa 2 estão em [slides/slides-etapa-2.tex](slides/slides-etapa-2.tex) e reutilizam o estilo do template fornecido. `make slides` recompila o PDF a partir dessa fonte e das figuras SVG já geradas pelo caderno. Esse alvo requer `pdflatex`, os pacotes LaTeX `svg` e de idioma `brazil` (em Ubuntu: `texlive-latex-extra` e `texlive-lang-portuguese`) e Inkscape; ele não gera dados nem altera figuras.
+Os slides da Etapa 3 estão em [slides/slides-etapa-3.tex](slides/slides-etapa-3.tex) e reutilizam o estilo visual da apresentação anterior. `make slides` recompila o PDF a partir dessa fonte e das figuras SVG já geradas pelos cadernos. Esse alvo requer `pdflatex`, os pacotes LaTeX `svg` e de idioma `brazil` (em Ubuntu: `texlive-latex-extra` e `texlive-lang-portuguese`) e Inkscape; ele não gera dados nem altera figuras.
 
 ## Garantias de validação
 

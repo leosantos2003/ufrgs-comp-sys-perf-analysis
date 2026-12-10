@@ -1,0 +1,316 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{svg}
+\usepackage{tikz}
+\usepackage[most]{tcolorbox}
+\usepackage{lmodern}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{booktabs}
+
+\usetikzlibrary{shadows,shadows.blur,positioning,arrows.meta}
+\svgsetup{inkscapelatex=false}
+
+\definecolor{mainblue}{HTML}{3B35B9}
+\definecolor{darkblue}{HTML}{16175A}
+\definecolor{lightbox}{HTML}{ECECF7}
+\definecolor{alertred}{HTML}{D60000}
+\definecolor{alertbg}{HTML}{F8E5E5}
+\definecolor{goodgreen}{HTML}{1B7F5A}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{background canvas}{bg=white}
+\setbeamercolor{normal text}{fg=black}
+\setbeamercolor{item}{fg=mainblue}
+\setbeamerfont{frametitle}{size=\Large,series=\mdseries}
+\setbeamerfont{normal text}{size=\normalsize}
+\setbeamersize{text margin left=0.60cm,text margin right=0.60cm}
+\setbeamertemplate{itemize item}{\color{mainblue}$\blacktriangleright$}
+\setbeamertemplate{itemize subitem}{\color{mainblue}$\blacktriangleright$}
+\setlength{\leftmargini}{1.5em}
+\setlength{\leftmarginii}{1.3em}
+
+\setbeamercolor{frametitle}{bg=mainblue,fg=white}
+\setbeamertemplate{frametitle}{%
+    \nointerlineskip%
+    \begin{beamercolorbox}[wd=\paperwidth,ht=0.72cm,dp=0.17cm,leftskip=0.32cm]{frametitle}%
+        \usebeamerfont{frametitle}\insertframetitle
+    \end{beamercolorbox}%
+}
+
+\setbeamercolor{footerleft}{bg=darkblue,fg=white}
+\setbeamercolor{footerright}{bg=mainblue,fg=white}
+\newcommand{\footersafespace}{0.30cm}
+\newcommand{\footerheight}{0.25cm}
+\newcommand{\footerdepth}{0.09cm}
+\setbeamertemplate{footline}{%
+    \leavevmode%
+    \vbox{%
+        \vskip\footersafespace%
+        \hbox to \paperwidth{%
+            \begin{beamercolorbox}[wd=0.85\paperwidth,ht=\footerheight,dp=\footerdepth,leftskip=0.10cm]{footerleft}%
+                \tiny INF01146 -- Avaliação de Desempenho -- Trabalho Final: Etapa 3%
+            \end{beamercolorbox}%
+            \begin{beamercolorbox}[wd=0.15\paperwidth,ht=\footerheight,dp=\footerdepth,rightskip=0.10cm]{footerright}%
+                \hfill\tiny\insertframenumber/\inserttotalframenumber%
+            \end{beamercolorbox}%
+        }%
+    }%
+}
+
+\tcbset{slidebox/.style={enhanced,boxrule=0pt,arc=2mm,outer arc=2mm,left=2.2mm,right=2.2mm,top=1.4mm,bottom=1.4mm,toptitle=1mm,bottomtitle=1mm,drop shadow={shadow xshift=1.4mm,shadow yshift=-1.4mm,opacity=0.35}}}
+\newtcolorbox{questionbox}[1]{slidebox,colback=lightbox,colframe=lightbox,coltitle=white,colbacktitle=darkblue,title=#1,fonttitle=\normalsize}
+\newtcolorbox{impactbox}[1]{slidebox,colback=alertbg,colframe=alertbg,coltitle=white,colbacktitle=alertred,title=#1,fonttitle=\normalsize}
+\newcommand{\chartimage}[2][]{%
+    \begin{center}\includesvg[width=\linewidth,height=0.68\textheight,keepaspectratio,#1]{#2}\end{center}%
+}
+\newcommand{\chartcaption}[1]{%
+    \vspace{-0.16cm}\par\footnotesize\textcolor{darkblue}{\textbf{Leitura.}} #1\par%
+}
+
+\title{Avaliação de Desempenho Computacional}
+\subtitle{Algoritmo Genético -- Etapa 3}
+\author{Felipe Avencourt Soares -- 342904\\[0.20cm]Leonardo Rocha dos Santos -- 341831}
+\institute{Instituto de Informática -- UFRGS 2026/2}
+\date{}
+
+\begin{document}
+
+{%
+\setbeamertemplate{frametitle}{}%
+\begin{frame}
+    \vfill
+    \begin{center}
+        \begin{tcolorbox}[enhanced,width=0.92\textwidth,colback=mainblue,colframe=mainblue,arc=2mm,boxrule=0pt,left=3mm,right=3mm,top=5mm,bottom=5mm,drop shadow={shadow xshift=1.7mm,shadow yshift=-1.7mm,opacity=0.35}]
+            \centering
+            {\color{white}\LARGE\inserttitle\par}
+            \vspace{0.15cm}
+            {\color{white}\Large\insertsubtitle}
+        \end{tcolorbox}
+        \vspace{0.75cm}
+        {\large\insertauthor\par}
+        \vspace{0.35cm}
+        {\small\insertinstitute\par}
+    \end{center}
+    \vfill
+\end{frame}
+}
+
+\begin{frame}{Recap: pergunta e recorte da análise}
+    \begin{questionbox}{Pergunta de pesquisa}
+        Como o tamanho da população $N$ e o comprimento do cromossomo $L$
+        afetam o custo computacional de um AG sequencial para OneMax?
+    \end{questionbox}
+    \vspace{0.25cm}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \textbf{Desenho}
+            \begin{itemize}
+                \item grade fatorial $3 \times 3$;
+                \item $N=\{128,512,2048\}$;
+                \item $L=\{64,256,1024\}$;
+                \item $G=100$ gerações.
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \textbf{Resultado observado na Etapa 2}
+            \begin{itemize}
+                \item tempo por geração cresce com $N$ e $L$;
+                \item mutação concentra o tempo instrumentado;
+                \item *qualidade da solução ficou fora do escopo.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+    \vspace{0.20cm}
+\end{frame}
+
+\begin{frame}{Metodologia: dados e ambiente}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.49\textwidth}
+            \textbf{Medições válidas}
+            \begin{itemize}
+                \item 90 baseline: 10 réplicas por tratamento;
+                \item 45 phases: 5 réplicas;
+                \item 45 IPC e 45 cache: 5 por tratamento;
+                \item nenhuma observação válida excluída.
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \textbf{Ambiente controlado}
+            \begin{itemize}
+                \item Intel Core i7-1355U, Linux;
+                \item C++20, GCC 13.3.0, `-O3`;
+                \item CPU lógico 0, afinidade confirmada;
+                \item aquecimento e lote $B$ congelado por tratamento.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+    \vspace{0.22cm}
+    \begin{questionbox}{Unidade e métricas}
+        $T_g=T/(BG)$ mede o tempo por geração.
+        $Q=BNLG/T$ mede milhões de genes processados por segundo.
+        IPC e taxa de cache usam eventos da mesma execução e mesmo grupo.
+    \end{questionbox}
+\end{frame}
+
+
+\begin{frame}{Resultado: o tempo escala em ordens de grandeza}
+    \chartimage{../figures/tempo-geracao-heatmap}
+    \chartcaption{A mediana de $T_g$ vai de 56~$\mu$s em $N=128$, $L=64$
+    a 13,2~ms em $N=2048$, $L=1024$.}
+\end{frame}
+
+\begin{frame}{Resultado: crescimento próximo da proporcionalidade}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.53\textwidth}
+            \begin{questionbox}{Quadruplicar $N$}
+                \begin{itemize}
+                    \item razões observadas: 3,97 a 4,06;
+                    \item referência prática: razão 4;
+                    \item cinco dos seis ICs contêm 4;
+                    \item crescimento compatível com escala quase proporcional.
+                \end{itemize}
+            \end{questionbox}
+        \end{column}
+        \begin{column}{0.44\textwidth}
+            \begin{questionbox}{Quadruplicar $L$}
+                \begin{itemize}
+                    \item 64 $\rightarrow$ 256: razões 3,68 a 3,72;
+                    \item 256 $\rightarrow$ 1024: 3,90 a 3,94;
+                    \item parte da grade cresce menos que proporcional;
+                    \item a classificação depende do método de IC.
+                \end{itemize}
+            \end{questionbox}
+        \end{column}
+    \end{columns}
+    \vspace{0.25cm}
+    \begin{impactbox}{Conclusão estatística limitada}
+        Os 12 contrastes ficaram acima de razão 1. Isso indica direção, não comprova proporcionalidade exata nem equivalência prática.
+    \end{impactbox}
+\end{frame}
+
+\begin{frame}{Resultado: vazão e concentração em mutação}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.50\textwidth}
+            \chartimage[width=0.98\linewidth,height=0.54\textheight]{../figures/vazao-workset}
+        \end{column}
+        \begin{column}{0.47\textwidth}
+            \chartimage[width=0.98\linewidth,height=0.54\textheight]{../figures/composicao-fases}
+        \end{column}
+    \end{columns}
+    \vspace{-0.10cm}
+    \begin{questionbox}{Duas leituras}
+        A vazão tende a subir com $L$ nesta grade. Porém é derivada do mesmo $T_g$.
+        A mutação domina o tempo instrumentado do algoritmo.
+    \end{questionbox}
+\end{frame}
+
+\begin{frame}{Resultado: contadores e overhead são diagnósticos}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.49\textwidth}
+            \textbf{IPC e cache}
+            \begin{itemize}
+                \item IPC mediano entre 1,839 e 1,896;
+                \item cache miss varia de 13\% a 75\%;
+                \item alta variabilidade em poucos tratamentos;
+                \item eventos não identificam uma falha em nível L1.
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \textbf{Overhead do modo phases}
+            \begin{itemize}
+                \item mediana entre $-1{,}68\%$ e $+2{,}51\%$;
+                \item pares em campanhas separadas;
+                \item diferença negativa não prova aceleração;
+                \item baseline permanece a medida principal.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+    \vspace{0.22cm}
+    \begin{impactbox}{Limite causal}
+        Tempo, fases e contadores não foram coletados simultaneamente.
+        Não podemos atribuir o crescimento a cache, mutação ou à microarquitetura isoladamente.
+    \end{impactbox}
+\end{frame}
+
+\begin{frame}{Discussão: adequação dos métodos}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.49\textwidth}
+            \begin{questionbox}{Escolhas adequadas}
+                \begin{itemize}
+                    \item $T_g$ normaliza lote e gerações;
+                    \item pareamento por semente usa o desenho;
+                    \item sensibilidade mostra direção consistente;
+                    \item validação automatizada preservou rastreabilidade.
+                \end{itemize}
+            \end{questionbox}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{impactbox}{Premissas ainda frágeis}
+                \begin{itemize}
+                    \item possíveis resíduos em cauda e influência;
+                    \item possível deriva temporal;
+                    \item poucas réplicas por modo;
+                    \item correlação negativa em seis pares reduz ganho do pareamento.
+                \end{itemize}
+            \end{impactbox}
+        \end{column}
+    \end{columns}
+    \vspace{0.20cm}
+    \textbf{Modelos:} interação categórica não significativa, ANOVA log-log com $p\approx0{,}73$, elasticidades próximas de 1 em $N$ e de 0,96 em $L$. Não demonstram ausência de interação.
+\end{frame}
+
+\begin{frame}{Dificuldades encontradas e soluções adotadas}
+    \renewcommand{\arraystretch}{1.24}
+    \begin{tabularx}{\textwidth}{>{\bfseries}p{0.25\textwidth} X X}
+        Dificuldade & Solução & Limite restante \\
+        \hline
+        Grade inicial cara demais & redução para 3 × 3 e $G=100$ & não cobre combinações maiores \\
+        \hline
+        Tempo curto em casos pequenos & lote $B$ calibrado por tratamento & réplicas de $B$ não são independentes \\
+        \hline
+        Perf multiplexado & separar IPC e cache, pré-teste no CPU 0 & campanhas distintas do baseline \\
+        \hline
+        Possível deriva e poucos blocos & pareamento, Welch, bootstrap e Cook & não resolve independência temporal \\
+    \end{tabularx}
+\end{frame}
+
+\begin{frame}{Melhorias: próximos passos da análise}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.49\textwidth}
+            \begin{questionbox}{Experimento}
+                \begin{itemize}
+                    \item intercalar mais níveis e réplicas no tempo;
+                    \item repetir fases e contadores no mesmo bloco;
+                    \item registrar frequência e carga com maior resolução.
+                \end{itemize}
+            \end{questionbox}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{questionbox}{Análise e implementação}
+                \begin{itemize}
+                    \item testar modelos robustos ou mistos;
+                    \item intervalos simultâneos e margem prática;
+                    \item decompor a mutação em operações;
+                    \item só recomendar ganho após testar uma otimização.
+                \end{itemize}
+            \end{questionbox}
+        \end{column}
+    \end{columns}
+    \vspace{0.18cm}
+    \begin{impactbox}{Prioridade}
+        Antes de mais otimizações, obter dados temporais intercalados que permitam avaliar deriva e independência.
+    \end{impactbox}
+\end{frame}
+
+\begin{frame}{Conclusão}
+    
+\end{frame}
+
+\end{document}

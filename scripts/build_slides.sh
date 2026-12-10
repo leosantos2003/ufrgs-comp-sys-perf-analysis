@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compila a apresentação da Etapa 2 e converte em PDF as figuras SVG geradas
+# Compila a apresentação da Etapa 3 e converte em PDF as figuras SVG geradas
 # pelo caderno. As figuras não são editadas aqui: o pacote svg delega a
 # conversão ao Inkscape durante a compilação do Beamer.
 set -euo pipefail
@@ -21,5 +21,5 @@ done
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root/slides"
 
-pdflatex -shell-escape -interaction=nonstopmode -halt-on-error slides-etapa-2.tex
-pdflatex -shell-escape -interaction=nonstopmode -halt-on-error slides-etapa-2.tex
+pdflatex -shell-escape -interaction=nonstopmode -halt-on-error slides-etapa-3.tex
+pdflatex -shell-escape -interaction=nonstopmode -halt-on-error slides-etapa-3.tex

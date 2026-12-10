@@ -2,6 +2,27 @@
 
 Este arquivo explica, de forma simples e factual, como a IA foi usada. IA ajuda a planejar, escrever e revisar, mas o grupo continua responsável por entender, testar e aceitar cada resultado.
 
+## Registro do agente — 2026-12-10: slides da Etapa 3
+
+| Campo | Registro |
+|---|---|
+| Ferramenta | GitHub Copilot usando Copilot SDK no VS Code. |
+| Como foi usada | Organização da apresentação em recap, metodologia, resultados, discussão, dificuldades e melhorias, com duração-alvo de dez minutos. |
+| Dados fornecidos | README, configuração do experimento, plano da Etapa 2, caderno da Etapa 3, relatório processado, figuras existentes e documentos do laboratório. |
+| O que ajudou a produzir | `slides/slides-etapa-3.tex`, atualização de `scripts/build_slides.sh`, referência ao alvo no README, índice e registro em `docs/labbook/`. |
+| Como a saída foi avaliada | Conferir fatos contra o caderno Etapa 3, manter os limites estatísticos, compilar o Beamer e extrair o texto do PDF. A aceitação final depende de ensaio e revisão humana da apresentação. |
+| Verificação automática | `make slides` foi tentado, mas bloqueado pela ausência de `pdflatex`; `git diff --check` foi executado separadamente. A leitura de `pdftotext` permanece pendente. |
+
+## Revisão humana do registro de 2026-12-10
+
+| Campo | Registro |
+|---|---|
+| Pessoas que revisaram | Felipe |
+| O que foi revisado | Roteiro, figuras, texto estatístico, duração e melhorias. |
+| Como foi conferido | Inspeção dos slides para etapa 3 |
+| Comandos e resultado | não se aplica |
+| Decisão | Corrigido |
+
 ## Como registrar um uso de IA
 
 Para cada uso relevante, informe: qual ferramenta foi usada, como ela foi usada, quais dados recebeu, o que ela produziu, como o grupo escolheu aceitar, editar ou rejeitar a saída e como uma pessoa verificou o resultado. Escreva apenas fatos; não atribua à IA uma decisão que foi do grupo.
