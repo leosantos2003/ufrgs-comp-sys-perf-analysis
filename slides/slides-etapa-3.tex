@@ -309,8 +309,53 @@
     \end{impactbox}
 \end{frame}
 
-\begin{frame}{Conclusão}
-    
+\begin{frame}{Conclusão: modelo linear log-log do estudo}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.71\textwidth}
+            \chartimage[width=\linewidth,height=0.62\textheight]{../figures/regressao-linear}
+        \end{column}
+        \begin{column}{0.26\textwidth}
+            \begin{questionbox}{Ajuste em R}
+                \begin{itemize}
+                    \item $R^2_{\text{aj}}$: $1{,}000$;
+                    \item $N$: $1{,}002$;
+                    \item $L$: $0{,}965$.
+                \end{itemize}
+            \end{questionbox}
+        \end{column}
+    \end{columns}
+    \vspace{0.08cm}
+    \chartcaption{O modelo linear log-log resume uma relação quase proporcional com $N$ e menos que proporcional com $L$ na grade estudada. Os dados descrevem uma única máquina; não validam extrapolação nem independência temporal.}
+\end{frame}
+
+\begin{frame}{Conclusão: principais aspectos da disciplina}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.49\textwidth}
+            \textbf{Planejamento e execução}
+            \begin{itemize}
+                \item definir pergunta, fatores e métricas;
+                \item usar desenho experimental e randomização;
+                \item controlar ambiente, hardware e software;
+                \item distinguir aquecimento, lote e réplica;
+                \item preservar dados brutos e metadados.
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \textbf{Análise e interpretação}
+            \begin{itemize}
+                \item normalizar trabalho e tempo;
+                \item comparar réplicas e quantificar variação;
+                \item usar IC, bootstrap e modelos lineares;
+                \item verificar premissas e diagnósticos;
+                \item separar observação, mecanismo e causalidade;
+                \item comunicar limites e reproducibilidade.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+    \vspace{0.18cm}
+    \begin{impactbox}{Síntese}
+        Avaliar desempenho exige fechar o ciclo entre desenho, medição, estatística e interpretação --- sem confundir uma execução rápida com desempenho geral.
+    \end{impactbox}
 \end{frame}
 
 \end{document}

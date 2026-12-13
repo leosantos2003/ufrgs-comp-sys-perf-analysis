@@ -273,6 +273,39 @@ m_add <- lm(log_Tg ~ log(N) + log(L) + rep_f, data = baseline)
 m_int <- lm(log_Tg ~ log(N) * log(L) + rep_f, data = baseline)
 stopifnot(nrow(model.matrix(m_cat)) == 90, qr(model.matrix(m_cat))$rank == ncol(model.matrix(m_cat)),
           df.residual(m_cat) == 72, nobs(m_cat) == nobs(m_int), nobs(m_add) == nobs(m_int))
+svg("../figures/regressao-linear.svg", width = 9.2, height = 5.2)
+par(mar = c(5, 5, 4, 8), mgp = c(2.7, 0.8, 0), bg = "white")
+baseline_plot <- baseline |> mutate(Tg_ms = Tg_ns / 1e6, trabalho = N * L)
+plot(log10(baseline_plot$trabalho), log10(baseline_plot$Tg_ms), type = "n",
+     xlab = "Trabalho por geracao N x L (escala log10)",
+     ylab = "Tempo por geracao, ms (escala log10)",
+     main = "Modelo linear log-log do tempo por geracao",
+     xaxt = "n", yaxt = "n",
+     xlim = c(log10(8192), log10(2097152)), ylim = c(log10(0.04), log10(20)))
+axis(1, at = log10(c(8192, 32768, 131072, 524288, 2097152)),
+     labels = c("8k", "32k", "131k", "524k", "2.1M"))
+axis(2, at = log10(c(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10)),
+     labels = c("0,05", "0,10", "0,25", "0,50", "1", "2", "5", "10"))
+colors <- c("#35A7FF", "#3B35B9", "#D60000")
+for (i in seq_along(sort(unique(baseline_plot$L)))) {
+  level <- sort(unique(baseline_plot$L))[i]
+  selected <- baseline_plot$L == level
+  points(log10(baseline_plot$trabalho[selected]), log10(baseline_plot$Tg_ms[selected]),
+         pch = 16, cex = 1.25, col = adjustcolor(colors[i], 0.75))
+}
+fit_grid <- expand_grid(N = c(128, 512, 2048), L = c(64, 256, 1024)) |>
+  mutate(trabalho = N * L,
+         fit_ms = exp(predict(m_add, newdata = data.frame(N = N, L = L, rep_f = factor(1)))) / 1e6)
+fit_grid <- fit_grid |> arrange(trabalho)
+lines(log10(fit_grid$trabalho), log10(fit_grid$fit_ms), lwd = 3.2, col = "#16175A")
+legend("topleft", legend = paste("L =", sort(unique(baseline_plot$L))),
+       pch = 16, col = colors, bty = "n", pt.cex = 1.25, title = "Comprimento")
+legend("right", inset = c(-0.39, 0), xpd = TRUE,
+       legend = c(sprintf("R2 ajustado = %.3f", summary(m_add)$adj.r.squared),
+                  sprintf("Elasticidade N = %.3f", coef(m_add)["log(N)"]),
+                  sprintf("Elasticidade L = %.3f", coef(m_add)["log(L)"])),
+       bty = "n", cex = 0.95, title = "Ajuste R")
+dev.off()
 coef_table <- function(m) {
   s <- summary(m)$coefficients; ci <- confint(m)
   tibble(termo = rownames(s), estimativa_log = s[, 1], erro_padrao = s[, 2],
