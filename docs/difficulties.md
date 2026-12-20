@@ -49,6 +49,8 @@ Registre um problema real por linha. Diga o que aconteceu, como vocês investiga
 
 | 2026-12-20 | Os diagramas Mermaid do README não foram renderizados nesta sessão: não foi encontrado renderizador local instalado. | A inspeção textual não comprova a apresentação visual dos diagramas no GitHub. | A verificação visual depende de um renderizador compatível. | Conferimos o fluxo contra o código e a configuração e verificamos os links locais. | O conteúdo e os links foram verificados; a renderização visual permanece pendente. | Abrir o README no GitHub ou em outro visualizador Mermaid e revisar a legibilidade. |
 
+| 2026-12-20 | A tentativa de retirar `plano-implementacao-etapa-2.md` do índice falhou porque `.git/index.lock` não pôde ser criado no sandbox. A regra de ignore já existia, mas o plano continuava rastreado. | O plano continuaria aparecendo no repositório enquanto permanecesse no índice; clones futuros não terão a cópia local após a remoção. | A escrita no índice exigia permissão fora do sandbox. | Repetimos `git rm --cached` com a permissão solicitada e ajustamos a instrução de leitura para quando o plano estiver disponível. | O plano foi retirado do índice e preservado localmente; a remoção exige commit posterior. | O arquivo pode continuar no histórico anterior, e clones futuros não terão o plano local. |
+
 ## Modelo para próximos registros
 
 | Data | O que aconteceu (e prova) | Por que importa | O que imaginamos | O que fizemos | Resultado | O que ainda falta ou limita |

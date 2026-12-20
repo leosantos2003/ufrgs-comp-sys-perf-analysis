@@ -32,6 +32,8 @@ O README foi condensado com diagramas Mermaid do fluxo do AG e da cadeia experim
 
 Por solicitação do usuário, `LICENSE.txt` recebeu o texto da licença MIT, com ano de 2026 e os nomes dos autores apresentados nos slides do projeto.
 
+O plano local `plano-implementacao-etapa-2.md` foi retirado do índice do Git a pedido do usuário; a regra de ignore já existia e a cópia local permanece. A instrução em `AGENTS.md` passou a exigir sua leitura quando disponível, pois clones futuros não o receberão após o commit da remoção. Os registros históricos continuam preservados.
+
 ## Evidência e impacto
 
 `make test`, `bash -n scripts/build.sh`, `make check-design` e `make check-data` passaram. O blob Git dos testes antes e depois é `5d03460b823762c9c6085949eb0654e766225077`; o SHA-256 local de `build/ag_bench` antes e depois é `1b91ea0c9d2ec1b436cc6210030ad6ef64f2f853bffa1af79feac5d2ae4eeb3e`. A comparação vale para este ambiente de build. Dados brutos, controles, desenho e interface do executável não foram modificados, nem foi iniciada nova campanha.
@@ -39,6 +41,8 @@ Por solicitação do usuário, `LICENSE.txt` recebeu o texto da licença MIT, co
 `git check-ignore -v slides-etapa-3.log` confirma a regra, `git ls-files -- slides-etapa-3.log` não lista o arquivo e `test -f slides-etapa-3.log` confirma sua presença local. A primeira tentativa de removê-lo do índice encontrou `.git` somente para leitura; a operação foi repetida com permissão para atualizar o índice.
 
 Os links locais do README e do guia foram verificados por script; `make check-design`, `make check-data` e `git diff --check` passaram após a revisão documental. O README passou de 173 linhas no estado versionado para 72 linhas. Os diagramas foram conferidos contra `src/ga.cpp`, a configuração e o fluxo de validação, mas não foram renderizados nesta sessão.
+
+Para o plano local, `git ls-files -- plano-implementacao-etapa-2.md` não lista o arquivo, `git check-ignore -v plano-implementacao-etapa-2.md` confirma a regra existente e `test -f plano-implementacao-etapa-2.md` verifica a cópia local.
 
 ## Limitações e próximo passo
 

@@ -4,7 +4,7 @@ Estas regras valem para todo o repositório. O projeto é a Etapa 2 de INF01146 
 
 ## Fonte de verdade e escopo
 
-- Ler `README.md`, `config/experiment.yaml`, `plano-implementacao-etapa-2.md` e `docs/labbook.md` antes de mudar código, protocolo experimental ou documentação relevante.
+- Ler `README.md`, `config/experiment.yaml` e `docs/labbook.md` antes de mudar código, protocolo experimental ou documentação relevante. Ler também `plano-implementacao-etapa-2.md` quando a cópia local estiver disponível.
 - Tratar `config/experiment.yaml` como a fonte de verdade dos controles do AG. Alterações em seus controles exigem nova validação e um novo bloco de medições.
 - Não editar manualmente dados derivados, figuras ou relatórios que devam ser produzidos por código. Preservar dados brutos, falhas e medições inválidas com seu motivo.
 - Não modificar, remover ou incorporar alterações preexistentes e não relacionadas no diretório de trabalho.
