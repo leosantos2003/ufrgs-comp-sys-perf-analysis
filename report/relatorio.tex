@@ -1,0 +1,204 @@
+\documentclass[acmsmall,nonacm]{acmart}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{amsmath}
+\usepackage{placeins}
+\renewcommand\topfraction{.95}
+\renewcommand\textfraction{.05}
+\renewcommand\floatpagefraction{.8}
+\setcounter{topnumber}{4}
+\setcounter{totalnumber}{5}
+\settopmatter{printacmref=false}
+\title{Custo computacional de um algoritmo genético sequencial para OneMax}
+\author{Felipe Avencourt Soares}
+\affiliation{\institution{Universidade Federal do Rio Grande do Sul}\city{Porto Alegre}\country{Brasil}}
+\author{Leonardo Rocha dos Santos}
+\affiliation{\institution{Universidade Federal do Rio Grande do Sul}\city{Porto Alegre}\country{Brasil}}
+\renewcommand\shortauthors{Soares e Santos}
+\input{resultados-gerados.tex}
+\begin{document}
+\begin{abstract}
+Investigamos como o número de indivíduos da população e o número de genes por indivíduo afetam o tempo de um algoritmo genético sequencial para OneMax. Testamos três valores de cada parâmetro em uma máquina e medimos dez vezes cada uma das nove combinações. Ao quadruplicar apenas a população, o tempo estimado aumentou entre \PopMin{} e \PopMax{} vezes; ao quadruplicar apenas o comprimento, entre \LenMin{} e \LenMax{} vezes. Para $N=512$, o tempo por unidade nominal de trabalho diminuiu cerca de \CustoReducao\% entre os comprimentos extremos. Em medições separadas, a mutação ocupou de \MutacaoMin\% a \MutacaoMax\% do tempo instrumentado. Não identificamos um ponto de mudança brusca de regime nem conseguimos atribuir as variações a eventos de hardware; a grade e as campanhas separadas limitam essas conclusões. Os diagnósticos também indicaram possíveis influências de observações e mudanças nas condições durante a coleta. Concluímos que a mutação merece investigação, sem afirmar ganho de uma alternativa que não foi medida.
+\end{abstract}
+\maketitle
+
+\section{Pergunta e objeto de estudo}
+Um algoritmo genético mantém uma população de soluções candidatas. A cada geração, seleciona indivíduos e cria novos por cruzamento e mutação \cite{mitchell}. É razoável esperar mais trabalho quando há mais indivíduos ou mais genes por indivíduo, mas o tempo observado também depende da implementação e da máquina \cite{jain}. Perguntamos: \textbf{como o tamanho da população e o comprimento do cromossomo afetam o custo computacional?}
+
+Neste texto, $N$ é o número de indivíduos e $L$ é o número de genes de cada indivíduo. Escolhemos OneMax, em que cada gene vale zero ou um e a aptidão é a soma dos genes. O problema também foi utilizado para estudar propriedades da mutação bit-flip \cite{chicano}. A simplicidade de sua avaliação nos permite observar uma implementação concreta do algoritmo sem incorporar o custo de uma função de aptidão complexa. Isso não torna seus tempos representativos de todos os algoritmos ou problemas.
+
+O propósito não é apenas confirmar que uma carga maior demora mais. Queremos investigar quatro questões: se há indícios de mudança de regime; se o custo por unidade de trabalho permanece estável; se variações podem ser relacionadas a eventos de hardware; e qual fase concentra o tempo. O estudo mede custo computacional para um número fixo de gerações, não eficácia de otimização ou tempo até encontrar uma solução. Avaliações de desempenho podem sofrer efeitos das condições experimentais \cite{mytkowicz}; por isso, registramos controles, repetimos medições e examinamos a incerteza.
+
+O programa em C++20 representa cada gene em um byte. Seleciona por torneios de dois candidatos, aplica cruzamento de um ponto com probabilidade 0,90 e pode inverter cada gene com probabilidade 0,01. Cada execução completa exatamente $G=100$ gerações. A semente alimenta o gerador \texttt{std::mt19937\_64}, permitindo repetir sua sequência pseudoaleatória. O relógio mede o laço das gerações; a criação inicial da população e o cálculo de verificação ficam fora desse intervalo. Duas áreas de memória alternam entre as populações, sem novas alocações no laço medido.
+
+\section{Como desenvolvemos e medimos o experimento}
+\subsection{Testes, piloto e desenho}
+Primeiro, implementamos e testamos as operações do algoritmo, a repetição por semente e a equivalência entre os modos de medição em casos pequenos. Esses testes ajudam a detectar erros, mas não provam correção para todas as entradas.
+
+Em seguida, um piloto revelou que algumas configurações eram muito rápidas para a duração desejada de medição e que o maior ponto da grade inicial ultrapassava a duração-alvo mesmo em uma execução. Reduzimos a grade e calibramos um lote $B$ por combinação. Cada lote reúne execuções completas com a mesma semente para prolongar a medição; suas repetições não são réplicas independentes. As tentativas anteriores foram preservadas, sem incorporar seus tempos à campanha final.
+
+Na grade final, testamos todos os pares de $N\in\{128,512,2048\}$ e $L\in\{64,256,1024\}$. Para cada uma das nove combinações, realizamos dez observações da medição principal, chamada \textit{baseline}. A ordem foi sorteada e as sementes foram registradas. Se $T$ é o tempo total do lote, o tempo por geração é $T_g=T/(BG)$; a vazão é $Q=BNLG/T$, em genes por segundo quando $T$ está em segundos.
+
+\subsection{Ambiente e campanhas de diagnóstico}
+Usamos um Intel Core i7-1355U com Linux x86\_64, kernel 7.0.0-42-generic e g++ 13.3.0, com \texttt{-O3 -DNDEBUG}. O inventário baseline registrou aproximadamente 15,3 GiB de memória, 352 KiB de L1d em dez instâncias, 6,5 MiB de L2 em quatro instâncias e 12 MiB de L3; os valores de L1d e L2 são totais reportados pelo sistema, não capacidades atribuídas a um único núcleo. Exigimos alimentação pela rede elétrica, fixamos o processo no CPU lógico 0 e fizemos aquecimento antes das campanhas.
+
+Nos inventários, o governador de frequência era \texttt{powersave}, a preferência era \texttt{balance\_\allowbreak performance} e \texttt{no\_turbo=0}; esses são estados registrados, não garantia de frequência fixa durante cada execução. O CPU 0 compartilhava o núcleo com o CPU 1, que não foi isolado. A carga e a frequência variaram entre capturas, e outros processos poderiam interferir. As condições completas e comandos estão nos inventários por campanha em \texttt{data/metadata/}.
+
+O baseline responde quanto tempo as gerações levam. Para investigar onde esse tempo é gasto, fizemos cinco observações por combinação no modo \textit{phases}, com relógios nas etapas internas. Para observar o processador, realizamos outras cinco por combinação em cada um de dois grupos do \textit{perf}: um para instruções e ciclos, outro para referências e faltas de cache. Os modos foram coletados em campanhas separadas. Os eventos de hardware contam o processo em espaço de usuário, incluindo trabalho fora do laço geracional, e não exatamente a região cronometrada no baseline.
+
+Na primeira tentativa, alguns contadores não ficaram ativos durante toda a execução e a coleta foi interrompida antes de produzir observações. Dividimos os eventos em dois grupos e fixamos tanto o perf quanto o algoritmo no CPU selecionado. Pré-testes e dados aceitos indicaram 100\% de tempo ativo para cada grupo. As tentativas e as saídas originais foram preservadas.
+
+A validação confere parâmetros, sucesso, CPU, identificação e cobertura das medições, além dos resumos que identificam os arquivos. Foram selecionadas 90 observações baseline, 45 phases e 90 perf; nenhuma delas foi excluída. O caderno R confere 288 valores com a análise da Etapa 2. O código, a configuração, o gerador do desenho, as saídas brutas e os inventários estão no repositório; \texttt{analysis/etapa3.qmd} documenta os cálculos e suas versões.
+
+\section{Resultados: quanto tempo leva e como os parâmetros afetam o custo?}
+\subsection{Tempo e vazão}
+A primeira pergunta é quanto tempo cada combinação levou. A Tabela~\ref{tab:tempo} mostra a mediana, uma medida do centro das dez medições, e o coeficiente de variação (CV), que compara sua dispersão com a média. A Figura~\ref{fig:tempo} mostra as dez observações de cada combinação. A mediana aumentou de aproximadamente \TempoMin{} ms por geração na menor configuração para \TempoMax{} ms na maior.
+\begin{table}[!htbp]
+\caption{Resumo das dez observações baseline por combinação. CV expressa a dispersão em relação à média; $C$ é a mediana do tempo por gene nominal, definido adiante.}\label{tab:tempo}
+\centering\input{tabela-tempo.tex}
+\end{table}
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\linewidth]{tempo.pdf}
+\caption{Tempo por geração: cada ponto representa uma medição baseline. A escala vertical é logarítmica para mostrar a faixa completa de tempos.}\label{fig:tempo}
+\Description{Tempos por geração crescem com a população em cada comprimento.}
+\end{figure}
+
+A Figura~\ref{fig:vazao} pergunta quantos genes são processados por segundo. Para $N=512$, a mediana passou de aproximadamente \VazaoPequena{} a \VazaoMedia{} e \VazaoGrande{} milhões de genes/s à medida que $L$ passou de 64 a 256 e 1024. A vazão tende a crescer com $L$, mas é calculada com os mesmos tempos; não é confirmação independente do resultado anterior.
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\linewidth]{vazao.pdf}
+\caption{Vazão por tratamento: cada ponto é uma das dez medições baseline. É uma transformação dos tempos da Figura~\ref{fig:tempo}.}\label{fig:vazao}
+\Description{Vazões por população e comprimento do cromossomo.}
+\end{figure}
+
+\subsection{O custo por unidade de trabalho é estável?}
+Como $N\times L$ é a quantidade nominal de genes na população, dividimos o tempo por geração por esse produto. A medida $C=T/(B G N L)$, com $T$ em nanossegundos, torna comparáveis cargas de tamanhos distintos. É uma normalização de trabalho, não uma contagem dos acessos reais à memória: algumas fases percorrem ou consultam dados de maneiras diferentes. A vazão anterior é a grandeza inversa de $C$, expressa em outra unidade.
+
+A Figura~\ref{fig:custo} mostra as dez observações por combinação. Para $N=512$, a mediana de $C$ passou de \CustoPequeno{} ns em $L=64$ a \CustoMedio{} ns em $L=256$ e \CustoGrande{} ns em $L=1024$: uma redução descritiva aproximada de \CustoReducao\% entre os extremos. Portanto, o custo nominal não permaneceu exatamente constante nos valores observados. Os ICs dos contrastes de tempo da Figura~\ref{fig:contrastes} fornecem a comparação inferencial entre níveis vizinhos, condicionada às hipóteses e com intervalos individuais não simultâneos; a redução entre extremos acima é descritiva.
+Para $N=512$, a razão estimada do custo normalizado entre $L=256$ e $L=64$ foi \CustoRazaoPrimeiro{} (IC t individual [\CustoPrimeiroBaixo{}; \CustoPrimeiroAlto{}]); entre $L=1024$ e $L=256$, foi \CustoRazaoSegundo{} ([\CustoSegundoBaixo{}; \CustoSegundoAlto{}]). Uma razão menor que 1 indica custo menor no comprimento maior. O segundo intervalo inclui 1, portanto é compatível com custo igual entre esses dois níveis, sem provar igualdade. Os intervalos derivam dos contrastes pareados de tempo divididos por 4 e não são simultâneos. As estimativas pontuais sugerem queda menor na segunda comparação, mas esses intervalos não testam diretamente a diferença entre as duas reduções.
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\linewidth]{custo-normalizado.pdf}
+\caption{Tempo por unidade nominal $N\times L$: cada ponto é uma observação baseline; dez por combinação. A medida é o inverso da vazão, com unidades convertidas.}\label{fig:custo}
+\Description{Custo por gene nominal diminui com o comprimento nas populações medidas.}
+\end{figure}
+
+\subsection{Há mudança de regime?}
+Buscamos alterações no custo por unidade de trabalho, nos contrastes e nas medidas de hardware. O custo diminuiu com o comprimento, mas não identificamos, nesta grade, evidência suficiente para localizar uma transição brusca entre dois regimes. Essa é uma avaliação exploratória, sem teste formal de ponto de mudança. Não definimos antes um limiar nem medimos níveis intermediários: apenas três valores de cada fator deixam mudanças entre pontos sem observação. A ausência de um ponto identificado não prova que ele não exista. Para investigá-lo, seria necessário definir uma hipótese e medir uma grade mais densa em um novo bloco; não usamos o tamanho $N\times L$ como prova de que uma cache específica foi ultrapassada.
+
+\subsection{O efeito de cada parâmetro}
+Para isolar cada mudança na comparação, aumentamos um parâmetro mantendo o outro fixo. Com $L=64$, passar de $N=128$ para $N=512$ quadruplica a população; as medianas passaram de cerca de \TempoMin{} a \TempoMedioEx{} ms, aproximadamente quatro vezes o tempo inicial. Com $N=128$ fixo, aumentar $L$ de 64 para 256 mudou a mediana de cerca de \TempoMin{} a \TempoLongoEx{} ms, aproximadamente \RazaoMedianaEx{} vezes.
+
+Para aproveitar todas as medições, comparamos os tempos das mesmas sementes entre níveis vizinhos: seis comparações para $N$ e seis para $L$. A Figura~\ref{fig:contrastes} mostra a razão entre médias geométricas, uma forma de resumir mudanças multiplicativas. Uma razão 4 significa que o tempo estimado no nível maior é quatro vezes o do menor. Essas razões usam dez pares por comparação e não são razões das medianas dos exemplos acima.
+
+Ao quadruplicar somente $N$, as razões estimadas variaram de \PopMin{} a \PopMax{}. Ao quadruplicar somente $L$, variaram de \LenMin{} a \LenMax{}. Os dois parâmetros aumentaram bastante o tempo na grade observada. Isso não atribui uma porcentagem única do custo a cada um: o resultado depende dos níveis comparados e do valor mantido fixo.
+
+As barras são intervalos de confiança (ICs) t individuais de 95\%, calculados sobre as diferenças de log-tempo de cada par. Eles expressam a incerteza segundo o método e suas hipóteses; não garantem cobertura conjunta para as 12 comparações. Os valores de $p$ resumem a evidência, sob essas hipóteses, contra a hipótese de razão 1; o ajuste de Holm considera os 12 testes em conjunto. As comparações foram definidas para a análise após a coleta. A linha tracejada em 4 é uma referência de crescimento exatamente proporcional à quadruplicação, não a hipótese testada por Holm. Cinco dos seis ICs para $N$ incluem 4; os três para $L=64\to256$ ficam abaixo de 4. Nenhum desses resultados prova proporcionalidade exata ou equivalência.
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\linewidth]{contrastes.pdf}
+\caption{Efeito de quadruplicar um parâmetro mantendo o outro fixo. Pontos são razões de médias geométricas e barras são ICs t individuais de 95\%, com dez pares por semente; a linha marca a razão 4.}\label{fig:contrastes}
+\Description{Razões estimadas e seus intervalos para os aumentos de população e comprimento.}
+\end{figure}
+
+A Figura~\ref{fig:interacao} mostra outra pergunta: o efeito de aumentar $N$ muda conforme $L$? As linhas apresentam as médias de tempo dos níveis medidos, numa escala logarítmica. Todas crescem com $N$; a inspeção visual, por si só, não decide se há interação. Usamos modelos para aprofundar essa comparação na Seção~\ref{sec:modelos}.
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\linewidth]{interacao.pdf}
+\caption{Tempo médio por geração, com dez medições por combinação. Linhas ligam apenas níveis medidos; a escala vertical é logarítmica.}\label{fig:interacao}
+\Description{Tempo médio crescente com a população em cada comprimento.}
+\end{figure}
+
+\FloatBarrier
+\section{Resultados: onde o tempo é gasto?}
+\subsection{Composição e custo da instrumentação}
+O modo phases separa avaliação, seleção, cruzamento, mutação e substituição. A Figura~\ref{fig:fases} responde qual parcela do tempo instrumentado aparece em cada etapa. A mutação passou de cerca de \MutacaoLcurto\% em $L=64$ para \MutacaoLlongoMin{}--\MutacaoLlongoMax\% em $L=1024$; a seleção caiu de cerca de \SelecaoCurto\% para \SelecaoLongo\%. As porcentagens foram calculadas em cada execução antes da média. Uma parcela menor não significa necessariamente que o tempo absoluto da seleção diminuiu, e os percentuais não são a composição do tempo baseline.
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\linewidth]{fases.pdf}
+\caption{Parcela média do tempo instrumentado, calculada primeiro em cada execução; cinco execuções phases por combinação.}\label{fig:fases}
+\Description{Barras empilhadas mostram predominância da mutação.}
+\end{figure}
+
+A própria medição pode mudar o tempo do programa. Para investigar isso, a Figura~\ref{fig:overhead} compara cada execução phases com uma baseline da mesma configuração, réplica e semente. As diferenças medianas por combinação ficaram entre \DiferencaMin\% e +\DiferencaMax\%. Uma diferença negativa não prova que instrumentar acelera o algoritmo: as campanhas ocorreram em momentos distintos, e a variação da máquina também pode afetar a comparação. Portanto, esse resultado não isola o custo dos relógios internos.
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\linewidth]{overhead.pdf}
+\caption{Diferença de tempo entre phases e baseline, relativa ao baseline. Cada ponto representa um dos cinco pares por combinação; as campanhas foram feitas em momentos diferentes.}\label{fig:overhead}
+\Description{Diferenças relativas entre execuções com e sem relógios internos.}
+\end{figure}
+
+\subsection{O que os contadores acrescentam?}
+A Figura~\ref{fig:perf} mostra duas medidas do processador. IPC é o número de instruções por ciclo; a outra medida é a porcentagem de faltas entre as referências de cache contadas em cada execução. O IPC médio ficou aproximadamente entre \IpcMin{} e \IpcMax{}; as médias da taxa de faltas ficaram entre \CacheMin\% e \CacheMax\%, com cinco execuções por combinação e ampla variação em algumas delas. Cada ponto resume cinco execuções, e as barras são ICs t individuais de 95\%. Os eventos genéricos não identificam especificamente a cache L1.
+
+Um exemplo ajuda a comparar as tendências: com $N=512$, a média das taxas de faltas foi \CacheExCurto\% em $L=64$ (IC t individual [\CacheExCurtoBaixo\%; \CacheExCurtoAlto\%]) e \CacheExLongo\% em $L=1024$ ([\CacheExLongoBaixo\%; \CacheExLongoAlto\%]). Nessas mesmas configurações, mas em outra campanha, a mediana do custo nominal passou de \CustoPequeno{} a \CustoGrande{} ns. As taxas são médias de cinco razões individuais e os custos são medianas de dez tempos normalizados; não são medições simultâneas.
+
+A pergunta é se as variações de custo podem ser relacionadas a eventos de hardware. Aqui não identificamos evidência suficiente para atribuí-las a um evento específico: os contadores descrevem o processo em espaço de usuário e incluem trabalho fora das gerações, enquanto tempo, fases e contadores vêm de campanhas separadas. As taxas de cache são genéricas e variáveis; sem medidas simultâneas e análise específica, uma associação não demonstra causa. Com cinco réplicas por combinação, os intervalos também são pouco precisos em alguns casos.
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\linewidth]{perf.pdf}
+\caption{IPC e taxa de faltas: média das razões por execução e IC t individual de 95\%, com cinco execuções por combinação e grupo. As escalas verticais diferem entre as métricas.}\label{fig:perf}
+\Description{Médias e intervalos de IPC e taxa de faltas genéricas de cache.}
+\end{figure}
+
+\FloatBarrier
+\section{Modelos: os efeitos dependem um do outro?}\label{sec:modelos}
+As comparações anteriores descrevem diretamente os níveis medidos. Os modelos tentam resumir essas relações e investigar interação: se o efeito de mudar um parâmetro depende do valor do outro. Todos usam as 90 observações baseline e o logaritmo do tempo; a réplica entra como bloco para considerar a semente comum. Essa escolha não elimina possíveis mudanças durante a coleta.
+
+O \textbf{modelo por combinação} permite uma média de log-tempo diferente para cada um dos nove pares de $N$ e $L$, sem impor uma curva entre níveis. Seus quatro ICs individuais de interação, expressos como razões de razões, incluem 1. Isso é compatível com ausência de interação, mas não prova que ela não exista.
+
+Os outros dois modelos relacionam o logaritmo do tempo aos logaritmos de $N$ e $L$. O \textbf{modelo percentual sem interação} resume o efeito de cada parâmetro como constante ao longo da grade. O \textbf{modelo percentual com interação} permite que esse efeito dependa do outro parâmetro. Nesse último, a Tabela~\ref{tab:elasticidades} mostra as elasticidades: uma elasticidade de 1 para $N$ corresponde a aproximadamente 1\% de aumento no tempo para um aumento pequeno de 1\% em $N$, com $L$ fixo. A elasticidade de $L$ tem interpretação equivalente. As estimativas são condicionais ao valor do outro parâmetro; os ICs t de 95\% são individuais e dependem das hipóteses do modelo.
+\begin{table}[!htbp]
+\caption{Elasticidades do modelo log-log com interação. Cada IC de 95\% é individual, não simultâneo; o outro parâmetro permanece fixo no nível indicado.}\label{tab:elasticidades}
+\centering\input{tabela-elasticidades.tex}
+\end{table}
+
+O teste que compara os dois modelos percentuais produziu $p\approx\PInteracao$, sob suas hipóteses: não encontramos evidência suficiente nesse teste para afirmar que a interação melhora o modelo, mas isso não prova sua ausência. A Tabela~\ref{tab:modelos} compara os ajustes nas mesmas 90 observações. O AIC ajuda a comparar ajuste e complexidade, sem garantir adequação; $R^2$ ajustado alto também não valida o modelo. O modelo por combinação teve AIC menor, mas usa mais parâmetros e é comparado descritivamente, sem supor que seja aninhado aos modelos log-log. O teste aninhado aplica-se apenas aos dois modelos log-log. A Figura~\ref{fig:interacao} apresenta médias observadas, sem curvas ajustadas; coeficientes e diagnósticos completos estão no caderno. Três valores por parâmetro limitam o exame de curvatura e não justificam previsões fora da faixa medida.
+\begin{table}[!htbp]
+\caption{Comparação dos modelos sobre as mesmas 90 observações e resposta $\log(T_g)$. Par. é o número de coeficientes, sem a variância residual; GL são graus de liberdade residuais.}\label{tab:modelos}
+\centering\input{tabela-modelos.tex}
+\end{table}
+
+A Tabela~\ref{tab:interacoes} apresenta os quatro termos de interação do modelo por combinação, em razões de razões. Por exemplo, na primeira linha, compara-se a razão de tempo $N=512/128$ com $L=256$ à mesma razão com $L=64$. A referência é $N=128$, $L=64$ e réplica 1; cada IC é individual. Os valores mostram quais diferenças são compatíveis com os dados sob as hipóteses, sem comprovar equivalência.
+\begin{table}[!htbp]
+\caption{Interações do modelo por combinação em relação a $N=128$, $L=64$; razões de razões e ICs t individuais de 95\%.}\label{tab:interacoes}
+\centering\input{tabela-interacoes.tex}
+\end{table}
+
+\section{Verificação: até onde confiar nos resultados?}
+Um resíduo é a diferença entre o tempo observado e o valor ajustado pelo modelo, na escala de logaritmo. Examinamos os resíduos para buscar problemas que afetariam os intervalos e testes. Na Figura~\ref{fig:diagnosticos}, o painel superior mostra resíduos pela ordem global; há agrupamento de valores negativos seguido de positivos. Isso sugere possível mudança das condições durante a coleta, mas não identifica sua causa. No painel inferior, \CookNumero{} observações ultrapassam a linha indicativa $4/n$ da distância de Cook, uma medida da influência de um ponto no modelo. A linha convida à investigação; não é uma regra de exclusão.
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\linewidth]{diagnosticos.pdf}
+\caption{Diagnósticos do modelo por combinação: resíduos por ordem global planejada e influência pela ordem das observações baseline. A linha $4/n$ é indicativa, não critério de exclusão.}\label{fig:diagnosticos}
+\Description{Agrupamento de resíduos por ordem e cinco observações acima da linha indicativa de Cook.}
+\end{figure}
+
+A Figura~\ref{fig:qq} compara os resíduos dos modelos com uma distribuição normal, usada como aproximação nos ICs e testes. A linha é uma referência visual: desvios nas extremidades, sobretudo no modelo por combinação, indicam que a aproximação merece cautela. O gráfico não prova independência. O caderno também mostra resíduos em relação aos valores ajustados e aos fatores, Scale--Location, resíduos consecutivos, influência e Q-Q das diferenças pareadas para investigar outras hipóteses.
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\linewidth]{qq-modelos.pdf}
+\caption{Gráficos Q-Q dos resíduos padronizados do modelo por combinação e do log-log com interação. A linha tracejada é referência de comparação com quantis normais; desvios, especialmente nas caudas, devem ser examinados.}\label{fig:qq}
+\Description{Dois gráficos Q-Q com desvios da referência normal nas extremidades.}
+\end{figure}
+
+\FloatBarrier
+Em \CorNumero{} das 12 comparações, os tempos das mesmas sementes tiveram correlação negativa, e o pareamento aumentou o erro-padrão estimado. Como verificações de sensibilidade, o caderno também compara os tempos sem pareamento pelo método de Welch e usa bootstrap, que refaz as estimativas em amostras de blocos de sementes sorteados com reposição. Os três métodos produzem ICs individuais acima de 1 nas 12 comparações, mas também dependem de hipóteses e não corrigem automaticamente uma possível dependência temporal. Para $N=512\to2048$ e $L=64$, por exemplo, os ICs pareado [\ParBaixo{}; \ParAlto{}] e de Welch [\WelchBaixo{}; \WelchAlto{}] mostram como a proximidade com 4 pode depender do método.
+
+Em outra verificação exploratória, retirar somente a observação de maior influência alterou alguns coeficientes em até \MudancaCook{} na escala log. Ela e todas as demais permanecem na análise principal; não identificamos motivo para excluí-las. Ordenação aleatória e semente comum não garantem independência. Os diagnósticos completos e as tabelas de sensibilidade estão no caderno executável.
+
+\section{Discussão, conclusão e próximos passos}
+A sequência das evidências responde à pergunta inicial: na máquina e nos níveis estudados, aumentar a população ou o comprimento elevou o tempo por geração. Quadruplicar $N$ separadamente produziu razões de \PopMin{} a \PopMax{}, e quadruplicar $L$ produziu razões de \LenMin{} a \LenMax{}. As medianas do custo por unidade nominal diminuíram ao aumentar $L$; para $N=512$, a redução mediana entre os extremos foi de aproximadamente \CustoReducao\%. Não identificamos uma transição brusca de regime com a grade disponível, mas ela é esparsa e não permite descartar uma transição entre os pontos. Os contadores não permitiram atribuir as variações a um evento de hardware. A mutação predominou no tempo instrumentado. Os dados não provam proporcionalidade exata nem permitem dividir o custo total em uma porcentagem única para cada fator.
+
+A mutação percorre $N\times L$ genes e sorteia uma decisão para cada um; isso é coerente com sua participação no perfil. Os relógios, porém, não separam sorteio, verificação, acesso e inversão. Não sabemos qual dessas operações mais contribui para o custo. Como os modos foram medidos separadamente, os contadores também não estabelecem essa causa.
+
+A recomendação é investigar uma alternativa para a mutação. Ela deve preservar o comportamento do algoritmo e passar pelos testes; depois, seria preciso compará-la com a versão atual em uma nova campanha aleatorizada, com réplicas independentes, afinidade, aquecimento e bloco identificado. O custo é desenvolver e validar a alternativa e executar novas medições. O benefício continua sendo uma hipótese: nenhum ganho foi medido. Para investigar a possível variação temporal, novos blocos em períodos distintos exigem planejamento. Generalizar para outras máquinas requer medi-las também.
+
+As conclusões e os intervalos estão condicionados à máquina, às condições observadas e às hipóteses dos métodos. Uma única plataforma não representa a variabilidade entre máquinas; os modos diagnósticos não são medidas simultâneas. A revisão humana do relatório e de sua interpretação ainda é necessária.
+
+\section{Transparência sobre IA e reprodutibilidade}
+O grupo usou ChatGPT/Codex com autonomia para inspecionar fontes, propor código, análises e texto e executar verificações. As entradas foram o repositório, planos, dados e materiais locais. O fluxo foi solicitação, implementação, testes e revisão humana: o grupo aceita, edita ou rejeita resultados conforme correção, reprodução e limites. O histórico está em \texttt{docs/uso-ia.md}. Leonardo e Felipe aceitaram a análise estatística anterior; este artigo ainda requer revisão.
+
+Com as dependências do README e \texttt{renv.lock}, \texttt{make analyse-etapa3} reconstrói o caderno e \texttt{make report-etapa3} reconstrói o artigo. Números de resultados e tabelas são gerados dos dados validados; verificações interrompem a compilação se controles ou afirmações qualitativas selecionadas mudarem. A interpretação e os demais dados ainda exigem revisão. As fontes do template acompanham o projeto; a restauração em ambiente limpo e a auditoria final permanecem pendentes.
+
+\begin{thebibliography}{9}
+\bibitem{mitchell} Melanie Mitchell. 1998. \textit{An Introduction to Genetic Algorithms}. MIT Press. \url{https://doi.org/10.7551/mitpress/3927.001.0001}
+\bibitem{chicano} Francisco Chicano, Andrew M. Sutton, L. Darrell Whitley e Enrique Alba. 2013. \textit{Fitness Probability Distribution of Bit-Flip Mutation}. Preprint. \url{https://arxiv.org/abs/1309.2979}
+\bibitem{mytkowicz} Todd Mytkowicz, Amer Diwan, Matthias Hauswirth e Peter F. Sweeney. 2009. \textit{Producing Wrong Data Without Doing Anything Obviously Wrong}. ASPLOS. \url{https://doi.org/10.1145/1508244.1508275}
+\bibitem{jain} Raj Jain. 1991. \textit{The Art of Computer Systems Performance Analysis: Techniques for Experimental Design, Measurement, Simulation, and Modeling}. Wiley. \url{https://www.cs.wustl.edu/~jain/books/perfbook.htm}
+\end{thebibliography}
+\end{document}

@@ -1,0 +1,7 @@
+# Procedência do template
+
+O enunciado indica o pacote ACM Primary Article Template LaTeX 2.14 e o exemplo `sample-acmsmall.tex`. Em 2026-12-06, a URL do pacote indicada no plano respondeu HTTP 403. Como alternativa, estes arquivos vêm da revisão `e95a605018acb53aaf8d247874570511d9f4436c` de 2025-05-30 do [repositório do mantenedor de acmart](https://github.com/borisveytsman/acmart/tree/e95a605018acb53aaf8d247874570511d9f4436c). A marca de versão em `acmart.dtx` é `2025/05/30 v2.14`. O repositório do mantenedor informa ser uma versão de desenvolvimento; não foi possível comparar byte a byte com o pacote de produção ACM indicado pelo enunciado.
+
+`acmart.dtx`, `acmart.ins`, `ACM-Reference-Format.bst`, `README`, `samples.dtx` e `samples.ins` são cópias da revisão identificada. O exemplo `sample-acmsmall.tex` foi gerado de `samples.dtx` por `latex samples.ins`. O build do artigo gera `acmart.cls` a partir de `acmart.dtx` e `acmart.ins` em diretório temporário. A classe é distribuída sob LPPL 1.3 ou posterior; os avisos e condições estão nas fontes originais.
+
+SHA-256: `acmart.dtx` = `1ce5cc03cd0578a202fe080ddc939d55b46da2917f8ed17962be029f2479d478`; `sample-acmsmall.tex` = `9b6b04e02f80d70f007b2a210708d4902649747065b507161a76a7d3e0025c77`. O relatório usa `\documentclass[acmsmall,nonacm]{acmart}`, seguindo o formato do exemplo, com `nonacm` para trabalho de disciplina sem publicação ACM.

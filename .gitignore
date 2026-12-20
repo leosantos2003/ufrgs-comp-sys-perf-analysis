@@ -28,6 +28,7 @@ plano-implementacao-etapa-3.md
 
 # Intermediários da compilação Beamer. As fontes e PDFs finais em slides/
 # fazem parte da entrega e, portanto, não são ignorados.
+/slides-etapa-3.log
 slides/template.tex
 slides/*.aux
 slides/*.log

@@ -397,6 +397,29 @@ Para cada uso relevante, informe: qual ferramenta foi usada, como ela foi usada,
 | Decisão | aceito |
 | Pendências ou limitações | Dependência temporal não resolvida, inferência condicionada à plataforma, restauração em ambiente limpo ainda pendente para a auditoria final |
 
+## Registro do agente — 2026-12-20: organização dos testes
+
+| Campo | Registro |
+|---|---|
+| Ferramenta | Codex, assistente de programação. |
+| Como foi usada | O agente examinou a estrutura e as referências, moveu a suíte determinística para um diretório próprio, ajustou o build e, a pedido do usuário, condensou o README com diagramas Mermaid, transferiu instruções detalhadas para um guia e preencheu a licença MIT. |
+| Dados fornecidos | Repositório local, instruções do projeto, plano, configuração e documentação existente. |
+| O que ajudou a produzir | `tests/tests.cpp`, `scripts/build.sh`, README, `docs/guia-reproducao.md`, `LICENSE.txt`, novo estado e índice do labbook, registro de dificuldade e esta declaração. A pedido do usuário, adicionou uma regra ao `.gitignore` e retirou `slides-etapa-3.log` do índice, preservando a cópia local. Não alterou medições ou controles. |
+| Como a saída foi avaliada | Comparação do conteúdo dos testes com a versão anterior e do hash do executável antes e depois; verificação do build, desenho e dados preservados. |
+| Verificação automática | `make test`, `bash -n scripts/build.sh`, `make check-design`, `make check-data`, comparação de hashes, `git check-ignore`, `git ls-files`, `test -f`, verificação dos links locais e `git diff --check`. |
+| Verificação humana | Pendente: o grupo deve revisar a organização, o build, a documentação e a renderização dos diagramas Mermaid antes de aceitar o estado. |
+
+## Revisão humana do registro de 2026-12-20 — organização dos testes
+
+| Campo | Registro |
+|---|---|
+| Pessoas que revisaram | [preencher] |
+| O que foi revisado | Estrutura, build, resultados das verificações e documentação. |
+| Como foi conferido | [preencher] |
+| Comandos e resultado | [preencher] |
+| Decisão | pendente |
+| Pendências ou limitações | Revisão do grupo ainda necessária. |
+
 ## Modelo para o próximo par de registros
 
 Para cada novo uso, acrescente primeiro o registro do agente e, imediatamente abaixo, a revisão humana correspondente. Copie e preencha o bloco de revisão abaixo.

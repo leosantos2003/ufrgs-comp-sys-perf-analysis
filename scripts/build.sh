@@ -21,9 +21,9 @@ mkdir -p "${build_dir}"
     "${project_root}/src/main.cpp" \
     -o "${build_dir}/ag_bench"
 
-"${compiler}" "${compiler_flags[@]}" -DAG_TESTING \
+"${compiler}" "${compiler_flags[@]}" -DAG_TESTING -I "${project_root}/src" \
     "${project_root}/src/ga.cpp" \
-    "${project_root}/src/tests.cpp" \
+    "${project_root}/tests/tests.cpp" \
     -o "${build_dir}/ag_tests"
 
 sha256sum "${build_dir}/ag_bench" > "${build_dir}/ag_bench.sha256"
